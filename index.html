@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261129-1">
+<link rel="stylesheet" href="style.css?v=20261202-1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -62,6 +62,10 @@
       <button class="category-button" data-category="hoodie">هودی <span class="category-count" id="count-hoodie">۰</span></button>
       <button class="category-button" data-category="hat">کلاه <span class="category-count" id="count-hat">۰</span></button>
       <button class="category-button" data-category="belt">کمربند <span class="category-count" id="count-belt">۰</span></button>
+      <button class="category-button" data-category="longsleeve">لانگ اسلیو <span class="category-count" id="count-longsleeve">۰</span></button>
+      <button class="category-button" data-category="crop">کراپ <span class="category-count" id="count-crop">۰</span></button>
+      <button class="category-button" data-category="sweatshirt">سویشرت <span class="category-count" id="count-sweatshirt">۰</span></button>
+      <button class="category-button" data-category="doros">دورس <span class="category-count" id="count-doros">۰</span></button>
     </div>
   </section>
 
@@ -183,11 +187,29 @@
         <input type="hidden" id="productId">
         <div class="form-grid">
           <div class="form-group"><label for="productName">نام محصول</label><input id="productName" required maxlength="150"></div>
-          <div class="form-group"><label for="productCategory">دسته‌بندی</label><select id="productCategory" required><option value="">انتخاب دسته‌بندی</option><option value="tshirt">تیشرت</option><option value="hoodie">هودی</option><option value="hat">کلاه</option><option value="belt">کمربند</option></select></div>
+          <div class="form-group">
+            <label for="productCategory">دسته‌بندی</label>
+            <select id="productCategory" required>
+              <option value="">انتخاب دسته‌بندی</option>
+              <option value="tshirt">تیشرت</option>
+              <option value="hoodie">هودی</option>
+              <option value="hat">کلاه</option>
+              <option value="belt">کمربند</option>
+              <option value="longsleeve">لانگ اسلیو</option>
+              <option value="crop">کراپ</option>
+              <option value="sweatshirt">سویشرت</option>
+              <option value="doros">دورس</option>
+            </select>
+          </div>
           <div class="form-group"><label for="productPrice">قیمت به تومان</label><input id="productPrice" type="number" min="1" required></div>
           <div class="form-group"><label for="productStock">موجودی</label><input id="productStock" type="number" min="0" required></div>
           <div class="form-group full-width"><label for="productDescription">توضیحات محصول</label><textarea id="productDescription" rows="3" maxlength="2000"></textarea></div>
-          <div class="form-group full-width"><label for="productImage">تصاویر محصول (امکان انتخاب چند عکس)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp" multiple><small>هر تصویر حداکثر ۵ مگابایت. اگر عکسی انتخاب نکنی، تصاویر قبلی حفظ می‌شوند.</small><div id="existingImages" class="existing-images"></div></div>
+          <div class="form-group full-width">
+            <label for="productImage">تصاویر محصول (امکان انتخاب چند عکس)</label>
+            <input id="productImage" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+            <small>هر تصویر حداکثر ۵ مگابایت. اگر عکسی انتخاب نکنی، تصاویر قبلی حفظ می‌شوند.</small>
+            <div id="existingImages" class="existing-images"></div>
+          </div>
         </div>
         <div class="form-actions"><button class="primary-button" type="submit">ذخیره محصول</button><button class="secondary-button" id="cancelEdit" type="button">لغو ویرایش</button></div>
         <p id="productMessage" class="form-message"></p>
@@ -213,6 +235,6 @@
 </section>
 
 <div id="toast" class="toast"></div>
-<script src="app.js?v=20261129-1"></script>
+<script src="app.js?v=20261202-1"></script>
 </body>
 </html>
