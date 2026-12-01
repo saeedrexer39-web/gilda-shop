@@ -97,7 +97,7 @@ async function uploadProductImage(file){
 }
 
 function updateCategoryCounts(){
-  const categories=["all","tshirt","hoodie","hat","belt"];
+  const categories=["all","tshirt","hoodie","hat","belt","longsleeve","crop","sweatshirt","doros"];
   categories.forEach(cat=>{
     const count=cat==="all"?products.length:products.filter(p=>p.category===cat).length;
     const el=$("count-"+cat);if(el)el.textContent=count.toLocaleString("fa-IR");
