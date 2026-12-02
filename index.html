@@ -7,28 +7,23 @@
 <meta name="theme-color" content="#101010">
 <meta name="description" content="GILDA SHOP | فروشگاه پوشاک استریت‌ور">
 <title>GILDA SHOP | فروشگاه پوشاک</title>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-
 <link rel="stylesheet" href="style.css?v=20261202-1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-
 <body>
 
 <header class="header">
   <div class="container header-inner">
     <button class="icon-button mobile-menu-button" id="openMenu" aria-label="باز کردن منو">☰</button>
     <a href="#" class="logo" onclick="showStore();return false;">GILDA<span>SHOP</span></a>
-
     <nav class="main-nav">
       <a href="#home">خانه</a>
       <a href="#shop">فروشگاه</a>
       <a href="#about">درباره ما</a>
     </nav>
-
     <div class="header-actions">
       <button class="cart-button" id="cartButton">سبد خرید <span id="cartCount">۰</span></button>
       <button class="menu-button" id="adminAccessButton">مدیریت</button>
@@ -37,13 +32,11 @@
 </header>
 
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
-
 <aside class="side-drawer" id="sideDrawer">
   <div class="drawer-heading">
     <div class="logo">GILDA<span>SHOP</span></div>
     <button class="icon-button" id="closeMenu">✕</button>
   </div>
-
   <a href="#home" class="drawer-link">خانه</a>
   <a href="#shop" class="drawer-link">فروشگاه</a>
   <a href="#about" class="drawer-link">درباره ما</a>
@@ -52,7 +45,6 @@
 </aside>
 
 <main id="storePage">
-
   <section class="hero" id="home">
     <div class="container hero-content">
       <span class="hero-label">GILDA SHOP / COLLECTION 1405</span>
@@ -70,7 +62,6 @@
         <h2>دسته‌بندی محصولات</h2>
       </div>
     </div>
-
     <div class="category-list">
       <button class="category-button active" data-category="all">همه محصولات <span class="category-count" id="count-all">۰</span></button>
       <button class="category-button" data-category="tshirt">تیشرت <span class="category-count" id="count-tshirt">۰</span></button>
@@ -92,12 +83,10 @@
       </div>
       <span id="resultCount" class="result-count"></span>
     </div>
-
     <div class="search-wrap">
       <input id="productSearch" type="search" placeholder="جست‌وجوی نام یا توضیحات محصول..." autocomplete="off">
       <button id="clearSearch" type="button" aria-label="پاک کردن جست‌وجو">✕</button>
     </div>
-
     <div id="productsGrid" class="products-grid">
       <div class="loading-message">در حال دریافت محصولات...</div>
     </div>
@@ -110,7 +99,6 @@
       <p>در GILDA SHOP تلاش می‌کنیم انتخاب لباس فقط خرید نباشد؛ بخشی از شخصیت و استایل تو باشد.</p>
     </div>
   </section>
-
 </main>
 
 <footer class="footer">
@@ -134,17 +122,14 @@
 
 <!-- CART -->
 <div class="overlay" id="cartOverlay"></div>
-
 <aside class="cart-panel" id="cartPanel">
   <div class="panel-heading">
     <h2>سبد خرید</h2>
     <button class="icon-button" id="closeCart">✕</button>
   </div>
-
   <div id="cartItems" class="cart-items">
     <p class="empty-message">سبد خرید شما خالی است.</p>
   </div>
-
   <div class="cart-footer">
     <div class="total-row">
       <span>مبلغ کل</span>
@@ -161,43 +146,34 @@
       <h2>ثبت اطلاعات سفارش</h2>
       <button class="icon-button" id="closeCheckout">✕</button>
     </div>
-
     <form id="checkoutForm">
       <div class="form-grid">
         <div class="form-group">
           <label for="customerName">نام و نام خانوادگی</label>
           <input id="customerName" name="customer_name" required maxlength="100" autocomplete="name">
         </div>
-
         <div class="form-group">
           <label for="customerPhone">شماره موبایل</label>
           <input id="customerPhone" name="phone" required maxlength="20" inputmode="tel" autocomplete="tel">
         </div>
-
         <div class="form-group">
           <label for="customerCity">شهر</label>
           <input id="customerCity" name="city" maxlength="100">
         </div>
-
         <div class="form-group">
           <label for="customerPostalCode">کد پستی</label>
           <input id="customerPostalCode" name="postal_code" maxlength="20" inputmode="numeric">
         </div>
-
         <div class="form-group full-width">
           <label for="customerAddress">آدرس کامل</label>
           <textarea id="customerAddress" name="address" required maxlength="1000" rows="3"></textarea>
         </div>
       </div>
-
       <div class="checkout-summary">
         <span>مبلغ سفارش</span>
         <strong id="checkoutTotal">۰ تومان</strong>
       </div>
-
-      <button class="primary-button full-button" id="submitOrderButton" type="submit">
-        ثبت سفارش و مشاهده اطلاعات پرداخت
-      </button>
+      <button class="primary-button full-button" id="submitOrderButton" type="submit">ثبت سفارش و مشاهده اطلاعات پرداخت</button>
     </form>
   </div>
 </div>
@@ -209,24 +185,16 @@
       <h2>پرداخت کارت‌به‌کارت</h2>
       <button class="icon-button" id="closePayment">✕</button>
     </div>
-
     <div id="paymentDetails" class="payment-details">
       <p>در حال دریافت اطلاعات پرداخت...</p>
     </div>
-
     <div class="form-group">
       <label for="receiptFile">تصویر رسید پرداخت</label>
       <input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp">
       <small>حداکثر حجم فایل: ۵ مگابایت</small>
     </div>
-
-    <button id="uploadReceiptButton" class="primary-button full-button" type="button" disabled>
-      ارسال رسید پرداخت
-    </button>
-
-    <p class="payment-warning">
-      سفارش پس از بررسی و تأیید پرداخت توسط مدیریت نهایی می‌شود.
-    </p>
+    <button id="uploadReceiptButton" class="primary-button full-button" type="button" disabled>ارسال رسید پرداخت</button>
+    <p class="payment-warning">سفارش پس از بررسی و تأیید پرداخت توسط مدیریت نهایی می‌شود.</p>
   </div>
 </div>
 
@@ -236,22 +204,18 @@
     <div class="logo">GILDA<span>SHOP</span></div>
     <h2>ورود مدیریت</h2>
     <p>برای ورود به پنل مدیریت اطلاعات خود را وارد کنید.</p>
-
     <form id="loginForm">
       <div class="form-group">
         <label for="adminEmail">ایمیل</label>
         <input id="adminEmail" type="email" required autocomplete="username">
       </div>
-
       <div class="form-group">
         <label for="adminPassword">رمز عبور</label>
         <input id="adminPassword" type="password" required autocomplete="current-password">
       </div>
-
       <button class="primary-button full-button" type="submit">ورود</button>
       <p id="loginMessage" class="form-message"></p>
     </form>
-
     <button class="text-button" type="button" onclick="showStore()">بازگشت به فروشگاه</button>
   </div>
 </section>
@@ -259,7 +223,6 @@
 <!-- ADMIN DASHBOARD -->
 <section class="admin-page" id="adminDashboard">
   <div class="container admin-container">
-
     <div class="admin-header">
       <div>
         <span class="section-kicker">CONTROL CENTER</span>
@@ -275,15 +238,11 @@
     </div>
 
     <div class="admin-section active" id="productsAdmin">
-
       <div class="admin-card">
         <h2>افزودن یا ویرایش محصول</h2>
-
         <form id="productForm">
           <input type="hidden" id="productId">
-
           <div class="form-grid">
-
             <div class="form-group">
               <label for="productName">نام محصول</label>
               <input id="productName" required maxlength="150">
@@ -320,31 +279,25 @@
             </div>
 
             <div class="form-group full-width">
-              <label for="productImage">تصویر محصول (هر بار یک عکس انتخاب کنید)</label>
-
+              <label for="productImage">تصویر محصول</label>
               <input
                 id="productImage"
                 name="productImage"
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                capture="environment"
+                accept="image/*"
               >
-
               <small>
-                هر تصویر حداکثر ۵ مگابایت. برای افزودن عکس دیگر، دوباره انتخاب تصویر را بزنید.
+                هر تصویر حداکثر ۵ مگابایت. در هر بار فقط یک عکس انتخاب کنید.
                 اگر عکسی انتخاب نکنی، تصاویر قبلی حفظ می‌شوند.
               </small>
-
               <div id="existingImages" class="existing-images"></div>
             </div>
-
           </div>
 
           <div class="form-actions">
             <button class="primary-button" type="submit">ذخیره محصول</button>
             <button class="secondary-button" id="cancelEdit" type="button">لغو ویرایش</button>
           </div>
-
           <p id="productMessage" class="form-message"></p>
         </form>
       </div>
@@ -353,7 +306,6 @@
         <h2>محصولات ثبت‌شده</h2>
         <div id="adminProductsList"></div>
       </div>
-
     </div>
 
     <div class="admin-section" id="ordersAdmin">
@@ -366,49 +318,39 @@
     <div class="admin-section" id="settingsAdmin">
       <div class="admin-card">
         <h2>تنظیمات پرداخت و فروشگاه</h2>
-
         <form id="settingsForm">
           <div class="form-grid">
-
             <div class="form-group">
               <label for="settingStoreName">نام فروشگاه</label>
               <input id="settingStoreName" maxlength="100">
             </div>
-
             <div class="form-group">
               <label for="settingBankName">نام بانک</label>
               <input id="settingBankName" maxlength="100">
             </div>
-
             <div class="form-group">
               <label for="settingCardNumber">شماره کارت</label>
               <input id="settingCardNumber" inputmode="numeric" maxlength="30">
             </div>
-
             <div class="form-group">
               <label for="settingAccountHolder">نام صاحب حساب</label>
               <input id="settingAccountHolder" maxlength="150">
             </div>
-
             <div class="form-group full-width">
               <label for="settingPaymentNote">توضیحات پرداخت</label>
               <textarea id="settingPaymentNote" rows="3" maxlength="1000"></textarea>
             </div>
-
           </div>
-
           <button class="primary-button" type="submit">ذخیره تنظیمات</button>
           <p id="settingsMessage" class="form-message"></p>
         </form>
       </div>
     </div>
-
   </div>
 </section>
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=20261202-3"></script>
-
+<script src="app.js?v=20261202-4"></script>
 </body>
 </html>
