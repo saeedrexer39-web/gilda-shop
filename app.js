@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* GILDA SHOP - Complete app.js
@@ -15,7 +14,6 @@ if (!window.supabase) {
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-
 const CART_STORAGE_KEY = "gilda_shop_cart";
 
 const money = value =>
@@ -45,9 +43,7 @@ let detailImageIndex = 0;
 const colorMap = new Map();
 let adminColorRows = [];
 
-/* --------------------------------------------------
-   GENERAL HELPERS
--------------------------------------------------- */
+/* GENERAL HELPERS */
 
 function notify(message, type = "success") {
   const toast = $("toast");
@@ -70,7 +66,6 @@ function notify(message, type = "success") {
 
 function setMessage(id, message, error = false) {
   const element = $(id);
-
   if (!element) return;
 
   element.textContent = message;
@@ -84,13 +79,11 @@ function setLoading(button, loading, label = "لطفاً صبر کنید...") {
     if (!button.disabled) {
       button.dataset.oldText = button.textContent;
     }
-
     button.textContent = label;
     button.disabled = true;
   } else {
     button.textContent =
       button.dataset.oldText || button.textContent;
-
     delete button.dataset.oldText;
     button.disabled = false;
   }
@@ -98,7 +91,6 @@ function setLoading(button, loading, label = "لطفاً صبر کنید...") {
 
 function showElement(id) {
   const element = $(id);
-
   if (!element) return;
 
   element.classList.remove("hidden");
@@ -113,7 +105,6 @@ function showElement(id) {
 
 function hideElement(id) {
   const element = $(id);
-
   if (!element) return;
 
   element.classList.add("hidden");
@@ -127,9 +118,7 @@ function formatCardNumber(value) {
     .trim();
 }
 
-/* --------------------------------------------------
-   CART STORAGE
--------------------------------------------------- */
+/* CART STORAGE */
 
 function loadCart() {
   try {
@@ -163,9 +152,7 @@ function saveCart() {
   }
 }
 
-/* --------------------------------------------------
-   PAGE NAVIGATION
--------------------------------------------------- */
+/* PAGE NAVIGATION */
 
 function showStore() {
   hideElement("adminLogin");
@@ -175,10 +162,7 @@ function showStore() {
   document.querySelector(".header")?.classList.remove("hidden");
   document.querySelector(".footer")?.classList.remove("hidden");
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function showLogin(message = "") {
@@ -200,19 +184,14 @@ function showDashboard() {
   hideElement("adminLogin");
   showElement("adminDashboard");
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 window.showStore = showStore;
 window.showLogin = showLogin;
 window.showDashboard = showDashboard;
 
-/* --------------------------------------------------
-   PRODUCT IMAGES
--------------------------------------------------- */
+/* PRODUCT IMAGES */
 
 async function getProductImage(path) {
   if (!path) return "";
@@ -238,10 +217,7 @@ function productImagePaths(product) {
     ? product.image_urls.filter(Boolean)
     : [];
 
-  if (
-    product.image_url &&
-    !paths.includes(product.image_url)
-  ) {
+  if (product.image_url && !paths.includes(product.image_url)) {
     paths.unshift(product.image_url);
   }
 
@@ -250,46 +226,100 @@ function productImagePaths(product) {
 
 async function productImages(product) {
   const paths = productImagePaths(product);
-
   return (
     await Promise.all(paths.map(getProductImage))
   ).filter(Boolean);
 }
 
+/* ANDROID GALLERY FILE CACHE */
+
+window.gildaProductFiles = [];
+
+function getSelectedProductFiles(input) {
+  const nativeFiles = Array.from(input?.files || []);
+
+  if (nativeFiles.length) {
+    window.gildaProductFiles = nativeFiles;
+  }
+
+  return window.gildaProductFiles || [];
+}
+
+function clearProductImageSelection() {
+  window.gildaProductFiles = [];
+
+  const input = $("productImage");
+  const label = $("productImageName") || $("selectedImageName");
+
+  if (input) input.value = "";
+
+  if (label) {
+    label.textContent = "هنوز تصویری انتخاب نشده است.";
+  }
+}
+
+function handleProductImageSelection(input) {
+  const files = Array.from(input?.files || []);
+  window.gildaProductFiles = files;
+
+  const label = $("productImageName") || $("selectedImageName");
+
+  if (!label) return;
+
+  label.textContent = files.length
+    ? files.map(file => file.name).join(" ، ")
+    : "هنوز تصویری انتخاب نشده است.";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const input = $("productImage");
+  if (!input) return;
+
+  input.addEventListener("change", () => {
+    handleProductImageSelection(input);
+  });
+
+  input.addEventListener("input", () => {
+    handleProductImageSelection(input);
+  });
+});
+
+/* PRODUCT IMAGE UPLOAD */
+
 async function uploadProductImage(file) {
   if (!file) return null;
 
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
+  const fileName = String(file.name || "").toLowerCase();
+  const mime = String(file.type || "").toLowerCase();
 
-  if (!allowedTypes.includes(file.type)) {
-    throw new Error(
-      "فرمت تصویر باید JPG، PNG یا WEBP باشد."
-    );
+  let extension = "";
+
+  if (mime === "image/jpeg" || /\.(jpg|jpeg)$/.test(fileName)) {
+    extension = "jpg";
+  } else if (mime === "image/png" || /\.png$/.test(fileName)) {
+    extension = "png";
+  } else if (mime === "image/webp" || /\.webp$/.test(fileName)) {
+    extension = "webp";
+  } else {
+    throw new Error("فرمت تصویر باید JPG، PNG یا WEBP باشد.");
   }
 
   if (!file.size || file.size > 5 * 1024 * 1024) {
-    throw new Error(
-      "حجم هر تصویر باید حداکثر ۵ مگابایت باشد."
-    );
+    throw new Error("حجم هر تصویر باید حداکثر ۵ مگابایت باشد.");
   }
 
-  const extension =
-    file.type === "image/jpeg" ? "jpg" :
-    file.type === "image/png" ? "png" : "webp";
+  const contentType = extension === "jpg"
+    ? "image/jpeg"
+    : `image/${extension}`;
 
-  const path =
-    `products/${crypto.randomUUID()}.${extension}`;
+  const path = `products/${crypto.randomUUID()}.${extension}`;
 
   const { error } = await db.storage
     .from("product-images")
     .upload(path, file, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type
+      contentType
     });
 
   if (error) throw error;
@@ -297,9 +327,7 @@ async function uploadProductImage(file) {
   return path;
 }
 
-/* --------------------------------------------------
-   PRODUCT COLORS
--------------------------------------------------- */
+/* PRODUCT COLORS */
 
 function getColors(productId) {
   return colorMap.get(String(productId)) || [];
@@ -310,9 +338,7 @@ function getCartKey(item) {
 }
 
 function findCartItem(key) {
-  return cart.find(
-    item => getCartKey(item) === String(key)
-  );
+  return cart.find(item => getCartKey(item) === String(key));
 }
 
 function findVariant(productId, colorId) {
@@ -346,29 +372,18 @@ async function fetchProductColors() {
   });
 }
 
-/* --------------------------------------------------
-   PRODUCT LIST
--------------------------------------------------- */
+/* PRODUCT LIST */
 
 function updateCategoryCounts() {
   const categories = [
-    "all",
-    "tshirt",
-    "hoodie",
-    "hat",
-    "belt",
-    "longsleeve",
-    "crop",
-    "sweatshirt",
-    "doros"
+    "all", "tshirt", "hoodie", "hat", "belt",
+    "longsleeve", "crop", "sweatshirt", "doros"
   ];
 
   categories.forEach(category => {
     const count = category === "all"
       ? products.length
-      : products.filter(
-          product => product.category === category
-        ).length;
+      : products.filter(p => p.category === category).length;
 
     const element = $("count-" + category);
 
@@ -392,8 +407,7 @@ function filteredProducts() {
       `${product.name || ""} ${product.description || ""}`
     ).toLocaleLowerCase("fa");
 
-    return categoryOK &&
-      (!query || searchable.includes(query));
+    return categoryOK && (!query || searchable.includes(query));
   });
 }
 
@@ -418,7 +432,6 @@ async function loadProducts() {
       grid.innerHTML =
         '<p class="empty-message">دریافت محصولات ناموفق بود.</p>';
     }
-
     return;
   }
 
@@ -432,7 +445,6 @@ async function loadProducts() {
 
 async function renderProducts() {
   const grid = $("productsGrid");
-
   if (!grid) return;
 
   const list = filteredProducts();
@@ -459,7 +471,6 @@ async function renderProducts() {
       : Number(product.stock) > 0;
 
     const card = document.createElement("article");
-
     card.className = "product-card";
     card.dataset.productId = product.id;
 
@@ -510,10 +521,7 @@ async function renderProducts() {
 
 window.loadProducts = loadProducts;
 window.renderProducts = renderProducts;
-
-/* --------------------------------------------------
-   CATEGORY AND SEARCH EVENTS
--------------------------------------------------- */
+/* CATEGORY AND SEARCH EVENTS */
 
 document.querySelectorAll(".category-button")
   .forEach(button => {
@@ -522,30 +530,20 @@ document.querySelectorAll(".category-button")
         .forEach(item => item.classList.remove("active"));
 
       button.classList.add("active");
-
-      currentCategory =
-        button.dataset.category || "all";
+      currentCategory = button.dataset.category || "all";
 
       await renderProducts();
     });
   });
 
-$("productSearch")?.addEventListener(
-  "input",
-  renderProducts
-);
+$("productSearch")?.addEventListener("input", renderProducts);
 
 $("clearSearch")?.addEventListener("click", () => {
-  if ($("productSearch")) {
-    $("productSearch").value = "";
-  }
-
+  if ($("productSearch")) $("productSearch").value = "";
   renderProducts();
 });
 
-/* --------------------------------------------------
-   PRODUCT DETAILS
--------------------------------------------------- */
+/* PRODUCT DETAILS */
 
 async function openProductDetail(id) {
   const product = products.find(
@@ -566,26 +564,19 @@ async function openProductDetail(id) {
     : Number(product.stock) > 0;
 
   const box = $("productDetailContent");
-
   if (!box) return;
 
   const colorHTML = hasVariants
     ? `
       <div class="gilda-detail-colors">
-        <label for="detailColorSelect">
-          انتخاب رنگ محصول
-        </label>
+        <label for="detailColorSelect">انتخاب رنگ محصول</label>
 
         <select id="detailColorSelect">
-          <option value="">
-            رنگ موردنظر را انتخاب کنید
-          </option>
+          <option value="">رنگ موردنظر را انتخاب کنید</option>
 
           ${variants.map(color => `
-            <option
-              value="${escapeHTML(color.id)}"
-              ${Number(color.stock) <= 0 ? "disabled" : ""}
-            >
+            <option value="${escapeHTML(color.id)}"
+              ${Number(color.stock) <= 0 ? "disabled" : ""}>
               ${escapeHTML(color.name)}
               ${
                 Number(color.stock) <= 0
@@ -629,7 +620,6 @@ async function openProductDetail(id) {
 
       <div class="detail-info">
         <span class="section-kicker">GILDA SHOP</span>
-
         <h2>${escapeHTML(product.name)}</h2>
 
         <div class="detail-price">
@@ -660,94 +650,67 @@ async function openProductDetail(id) {
 
   showElement("productModal");
 
-  $("detailThumbnails")?.addEventListener(
-    "click",
-    event => {
-      const button = event.target.closest(
-        "[data-image-index]"
-      );
+  $("detailThumbnails")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-image-index]");
+    if (!button) return;
 
-      if (!button) return;
+    const index = Number(button.dataset.imageIndex);
 
-      const index = Number(button.dataset.imageIndex);
-
-      if ($("detailMainImage")) {
-        $("detailMainImage").src = urls[index];
-      }
-
-      $("detailThumbnails")
-        .querySelectorAll("button")
-        .forEach(item => {
-          item.classList.toggle(
-            "active",
-            item === button
-          );
-        });
-
-      detailImageIndex = index;
+    if ($("detailMainImage")) {
+      $("detailMainImage").src = urls[index];
     }
-  );
 
-  $("detailColorSelect")?.addEventListener(
-    "change",
-    event => {
-      const color = findVariant(
-        product.id,
-        event.target.value
-      );
+    $("detailThumbnails")
+      .querySelectorAll("button")
+      .forEach(item => {
+        item.classList.toggle("active", item === button);
+      });
 
-      const stock = $("detailColorStock");
+    detailImageIndex = index;
+  });
 
-      if (stock) {
-        stock.textContent = color
-          ? `موجودی ${color.name}: ${
-              Number(color.stock).toLocaleString("fa-IR")
-            } عدد`
-          : "ابتدا رنگ محصول را انتخاب کنید.";
-      }
+  $("detailColorSelect")?.addEventListener("change", event => {
+    const color = findVariant(product.id, event.target.value);
+    const stock = $("detailColorStock");
 
-      const addButton = $("detailAddToCart");
-
-      if (addButton) {
-        addButton.disabled =
-          !color || Number(color.stock) <= 0;
-      }
+    if (stock) {
+      stock.textContent = color
+        ? `موجودی ${color.name}: ${
+            Number(color.stock).toLocaleString("fa-IR")
+          } عدد`
+        : "ابتدا رنگ محصول را انتخاب کنید.";
     }
-  );
 
-  $("detailAddToCart")?.addEventListener(
-    "click",
-    () => {
-      const colorId = hasVariants
-        ? $("detailColorSelect")?.value
-        : null;
+    const addButton = $("detailAddToCart");
 
-      if (hasVariants && !colorId) {
-        return notify(
-          "لطفاً رنگ محصول را انتخاب کنید.",
-          "error"
-        );
-      }
-
-      if (addToCart(product.id, colorId)) {
-        hideElement("productModal");
-      }
+    if (addButton) {
+      addButton.disabled =
+        !color || Number(color.stock) <= 0;
     }
-  );
+  });
+
+  $("detailAddToCart")?.addEventListener("click", () => {
+    const colorId = hasVariants
+      ? $("detailColorSelect")?.value
+      : null;
+
+    if (hasVariants && !colorId) {
+      return notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
+    }
+
+    if (addToCart(product.id, colorId)) {
+      hideElement("productModal");
+    }
+  });
 }
 
 window.openProductDetail = openProductDetail;
 
 $("productsGrid")?.addEventListener("click", event => {
-  if (event.target.closest("[data-add-product]")) {
-    return;
-  }
+  if (event.target.closest("[data-add-product]")) return;
 
   const card = event.target.closest("[data-product-id]");
-
-  if (card) {
-    openProductDetail(card.dataset.productId);
-  }
+  if (card) openProductDetail(card.dataset.productId);
 });
 
 $("closeProduct")?.addEventListener("click", () => {
@@ -760,9 +723,7 @@ $("productModal")?.addEventListener("click", event => {
   }
 });
 
-/* --------------------------------------------------
-   CART OPERATIONS
--------------------------------------------------- */
+/* CART OPERATIONS */
 
 function addToCart(id, colorId = null) {
   const product = products.find(
@@ -823,7 +784,6 @@ function addToCart(id, colorId = null) {
 
   saveCart();
   updateCart();
-
   notify("محصول به سبد خرید اضافه شد.");
 
   return true;
@@ -831,11 +791,10 @@ function addToCart(id, colorId = null) {
 
 function changeCartQuantity(key, change) {
   const item = findCartItem(key);
-
   if (!item) return;
 
   const product = products.find(
-    product => String(product.id) === String(item.product_id)
+    p => String(p.id) === String(item.product_id)
   );
 
   if (!product) return;
@@ -848,8 +807,7 @@ function changeCartQuantity(key, change) {
     ? Number(color.stock)
     : Number(product.stock);
 
-  const next =
-    Number(item.quantity) + Number(change);
+  const next = Number(item.quantity) + Number(change);
 
   if (next <= 0) {
     cart = cart.filter(
@@ -877,13 +835,12 @@ function removeFromCart(key) {
 function getCartTotal() {
   return cart.reduce((sum, item) => {
     const product = products.find(
-      product => String(product.id) === String(item.product_id)
+      p => String(p.id) === String(item.product_id)
     );
 
     return sum + (
       product
-        ? Number(product.price_toman) *
-          Number(item.quantity)
+        ? Number(product.price_toman) * Number(item.quantity)
         : 0
     );
   }, 0);
@@ -893,8 +850,7 @@ function updateCart() {
   if (products.length) {
     cart = cart.filter(item =>
       products.some(
-        product =>
-          String(product.id) === String(item.product_id)
+        product => String(product.id) === String(item.product_id)
       )
     );
 
@@ -907,8 +863,7 @@ function updateCart() {
   );
 
   if ($("cartCount")) {
-    $("cartCount").textContent =
-      count.toLocaleString("fa-IR");
+    $("cartCount").textContent = count.toLocaleString("fa-IR");
   }
 
   if ($("cartTotal")) {
@@ -920,7 +875,6 @@ function updateCart() {
   }
 
   const box = $("cartItems");
-
   if (!box) return;
 
   if (!cart.length) {
@@ -931,7 +885,7 @@ function updateCart() {
 
   box.innerHTML = cart.map(item => {
     const product = products.find(
-      product => String(product.id) === String(item.product_id)
+      p => String(p.id) === String(item.product_id)
     );
 
     if (!product) return "";
@@ -942,11 +896,8 @@ function updateCart() {
       ? findVariant(item.product_id, item.color_id)
       : null;
 
-    const colorName =
-      color?.name || item.color_name;
-
-    const colorHex =
-      color?.hex_color || item.color_hex;
+    const colorName = color?.name || item.color_name;
+    const colorHex = color?.hex_color || item.color_hex;
 
     return `
       <div class="cart-item">
@@ -974,16 +925,12 @@ function updateCart() {
           <button data-cart-change="-1"
             data-product-id="${escapeHTML(key)}">−</button>
 
-          <span>
-            ${Number(item.quantity).toLocaleString("fa-IR")}
-          </span>
+          <span>${Number(item.quantity).toLocaleString("fa-IR")}</span>
 
           <button data-cart-change="1"
             data-product-id="${escapeHTML(key)}">+</button>
 
-          <button data-cart-remove="${escapeHTML(key)}">
-            حذف
-          </button>
+          <button data-cart-remove="${escapeHTML(key)}">حذف</button>
         </div>
       </div>
     `;
@@ -1007,14 +954,10 @@ $("cartItems")?.addEventListener("click", event => {
     );
   }
 
-  if (remove) {
-    removeFromCart(remove.dataset.cartRemove);
-  }
+  if (remove) removeFromCart(remove.dataset.cartRemove);
 });
 
-/* --------------------------------------------------
-   CART AND CHECKOUT MODALS
--------------------------------------------------- */
+/* CART AND CHECKOUT MODALS */
 
 $("cartButton")?.addEventListener("click", () => {
   showElement("cartOverlay");
@@ -1032,11 +975,7 @@ $("cartOverlay")?.addEventListener("click", closeCart);
 $("checkoutButton")?.addEventListener("click", () => {
   if (currentReceiptToken) {
     showElement("paymentModal");
-
-    return notify(
-      "ابتدا رسید سفارش قبلی را ارسال کنید.",
-      "error"
-    );
+    return notify("ابتدا رسید سفارش قبلی را ارسال کنید.", "error");
   }
 
   if (!cart.length) {
@@ -1062,9 +1001,7 @@ $("checkoutModal")?.addEventListener("click", event => {
   }
 });
 
-/* --------------------------------------------------
-   TELEGRAM ORDER NOTIFICATION
--------------------------------------------------- */
+/* TELEGRAM ORDER NOTIFICATION */
 
 async function notifyNewOrder(orderId, token) {
   if (!orderId || !token) return false;
@@ -1080,15 +1017,11 @@ async function notifyNewOrder(orderId, token) {
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`
         },
-        body: JSON.stringify({
-          order_id: orderId,
-          token
-        })
+        body: JSON.stringify({ order_id: orderId, token })
       }
     );
 
     const body = await response.text();
-
     let result = {};
 
     try {
@@ -1098,17 +1031,11 @@ async function notifyNewOrder(orderId, token) {
     }
 
     if (!response.ok) {
-      console.error(
-        "Telegram notification:",
-        response.status,
-        result
-      );
-
+      console.error("Telegram notification:", response.status, result);
       return false;
     }
 
     console.info("Telegram notification response:", result);
-
     return true;
 
   } catch (error) {
@@ -1117,200 +1044,142 @@ async function notifyNewOrder(orderId, token) {
   }
 }
 
-/* --------------------------------------------------
-   CHECKOUT AND ORDER CREATION
--------------------------------------------------- */
+/* CHECKOUT AND ORDER CREATION */
 
-$("checkoutForm")?.addEventListener(
-  "submit",
-  async event => {
-    event.preventDefault();
+$("checkoutForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
 
-    if (isSubmittingOrder) return;
+  if (isSubmittingOrder) return;
 
-    if (currentReceiptToken) {
-      showElement("paymentModal");
-
-      return notify(
-        "ابتدا رسید سفارش قبلی را ارسال کنید.",
-        "error"
-      );
-    }
-
-    if (!cart.length) {
-      return notify("سبد خرید خالی است.", "error");
-    }
-
-    const button = $("submitOrderButton");
-
-    isSubmittingOrder = true;
-
-    setLoading(button, true, "در حال ثبت سفارش...");
-
-    try {
-      const customerName =
-        $("customerName")?.value.trim() || "";
-
-      const phone =
-        $("customerPhone")?.value.trim() || "";
-
-      const city =
-        $("customerCity")?.value.trim() || "";
-
-      const address =
-        $("customerAddress")?.value.trim() || "";
-
-      const postalCode =
-        $("customerPostalCode")?.value.trim() || "";
-
-      if (!customerName || !phone || !address) {
-        throw new Error(
-          "لطفاً نام، شماره تماس و آدرس را وارد کنید."
-        );
-      }
-
-      const items = cart.map(item => ({
-        product_id: item.product_id,
-        quantity: Number(item.quantity),
-        ...(item.color_id
-          ? { color_id: item.color_id }
-          : {})
-      }));
-
-      const { data, error } = await db.rpc(
-        "create_order_with_receipt_token",
-        {
-          p_customer_name: customerName,
-          p_phone: phone,
-          p_city: city,
-          p_address: address,
-          p_postal_code: postalCode,
-          p_items: items
-        }
-      );
-
-      if (error) throw error;
-
-      currentOrderId = data?.order_id || null;
-      currentReceiptToken = data?.receipt_token || null;
-
-      if (!currentOrderId || !currentReceiptToken) {
-        throw new Error(
-          "اطلاعات امنیتی سفارش دریافت نشد."
-        );
-      }
-
-      void notifyNewOrder(
-        currentOrderId,
-        currentReceiptToken
-      );
-
-      if ($("receiptFile")) {
-        $("receiptFile").disabled = false;
-        $("receiptFile").value = "";
-      }
-
-      if ($("uploadReceiptButton")) {
-        $("uploadReceiptButton").disabled = false;
-      }
-
-      cart = [];
-
-      saveCart();
-      updateCart();
-
-      $("checkoutForm").reset();
-
-      hideElement("checkoutModal");
-
-      await loadPaymentDetails();
-
-      showElement("paymentModal");
-
-      notify(
-        "سفارش ثبت شد. پس از پرداخت، تصویر رسید را ارسال کنید."
-      );
-
-      await loadProducts();
-
-    } catch (error) {
-      console.error("Create order:", error);
-
-      notify(
-        error.message || "ثبت سفارش انجام نشد.",
-        "error"
-      );
-
-    } finally {
-      isSubmittingOrder = false;
-      setLoading(button, false);
-    }
+  if (currentReceiptToken) {
+    showElement("paymentModal");
+    return notify("ابتدا رسید سفارش قبلی را ارسال کنید.", "error");
   }
-);
 
-/* --------------------------------------------------
-   PAYMENT DETAILS
--------------------------------------------------- */
+  if (!cart.length) {
+    return notify("سبد خرید خالی است.", "error");
+  }
+
+  const button = $("submitOrderButton");
+  isSubmittingOrder = true;
+  setLoading(button, true, "در حال ثبت سفارش...");
+
+  try {
+    const customerName = $("customerName")?.value.trim() || "";
+    const phone = $("customerPhone")?.value.trim() || "";
+    const city = $("customerCity")?.value.trim() || "";
+    const address = $("customerAddress")?.value.trim() || "";
+    const postalCode = $("customerPostalCode")?.value.trim() || "";
+
+    if (!customerName || !phone || !address) {
+      throw new Error("لطفاً نام، شماره تماس و آدرس را وارد کنید.");
+    }
+
+    const items = cart.map(item => ({
+      product_id: item.product_id,
+      quantity: Number(item.quantity),
+      ...(item.color_id ? { color_id: item.color_id } : {})
+    }));
+
+    const { data, error } = await db.rpc(
+      "create_order_with_receipt_token",
+      {
+        p_customer_name: customerName,
+        p_phone: phone,
+        p_city: city,
+        p_address: address,
+        p_postal_code: postalCode,
+        p_items: items
+      }
+    );
+
+    if (error) throw error;
+
+    currentOrderId = data?.order_id || null;
+    currentReceiptToken = data?.receipt_token || null;
+
+    if (!currentOrderId || !currentReceiptToken) {
+      throw new Error("اطلاعات امنیتی سفارش دریافت نشد.");
+    }
+
+    void notifyNewOrder(currentOrderId, currentReceiptToken);
+
+    if ($("receiptFile")) {
+      $("receiptFile").disabled = false;
+      $("receiptFile").value = "";
+    }
+
+    if ($("uploadReceiptButton")) {
+      $("uploadReceiptButton").disabled = false;
+    }
+
+    cart = [];
+    saveCart();
+    updateCart();
+
+    $("checkoutForm").reset();
+    hideElement("checkoutModal");
+
+    await loadPaymentDetails();
+    showElement("paymentModal");
+
+    notify("سفارش ثبت شد. پس از پرداخت، تصویر رسید را ارسال کنید.");
+
+    await loadProducts();
+
+  } catch (error) {
+    console.error("Create order:", error);
+    notify(error.message || "ثبت سفارش انجام نشد.", "error");
+
+  } finally {
+    isSubmittingOrder = false;
+    setLoading(button, false);
+  }
+});
+
+/* PAYMENT DETAILS */
 
 async function loadPaymentDetails() {
   const box = $("paymentDetails");
-
   if (!box) return;
 
-  box.innerHTML =
-    "<p>در حال دریافت اطلاعات پرداخت...</p>";
+  box.innerHTML = "<p>در حال دریافت اطلاعات پرداخت...</p>";
 
-  const { data, error } = await db.rpc(
-    "get_public_payment_settings"
-  );
+  const { data, error } = await db.rpc("get_public_payment_settings");
 
   if (error) {
     console.error("Payment settings:", error);
-
     box.innerHTML =
       '<p class="empty-message">دریافت اطلاعات پرداخت ناموفق بود.</p>';
-
     return;
   }
 
-  currentPaymentSettings =
-    Array.isArray(data) ? data[0] : data;
-
+  currentPaymentSettings = Array.isArray(data) ? data[0] : data;
   const settings = currentPaymentSettings || {};
 
   box.innerHTML = `
     <div class="payment-info">
-      <p>
-        <strong>فروشگاه:</strong>
-        ${escapeHTML(settings.store_name || "GILDA SHOP")}
-      </p>
+      <p><strong>فروشگاه:</strong>
+        ${escapeHTML(settings.store_name || "GILDA SHOP")}</p>
 
-      <p>
-        <strong>بانک:</strong>
-        ${escapeHTML(settings.bank_name || "ثبت نشده")}
-      </p>
+      <p><strong>بانک:</strong>
+        ${escapeHTML(settings.bank_name || "ثبت نشده")}</p>
 
       <p><strong>شماره کارت:</strong></p>
 
       <strong class="card-number">
-        ${escapeHTML(
-          formatCardNumber(
-            settings.card_number || "شماره کارت ثبت نشده"
-          )
-        )}
+        ${escapeHTML(formatCardNumber(
+          settings.card_number || "شماره کارت ثبت نشده"
+        ))}
       </strong>
 
-      <p>
-        <strong>صاحب حساب:</strong>
-        ${escapeHTML(settings.account_holder || "ثبت نشده")}
-      </p>
+      <p><strong>صاحب حساب:</strong>
+        ${escapeHTML(settings.account_holder || "ثبت نشده")}</p>
 
       <p>${escapeHTML(settings.payment_note || "")}</p>
 
-      <p>
-        <strong>شماره سفارش:</strong>
-        ${escapeHTML(currentOrderId || "")}
-      </p>
+      <p><strong>شماره سفارش:</strong>
+        ${escapeHTML(currentOrderId || "")}</p>
     </div>
 
     <p class="payment-warning">
@@ -1329,120 +1198,85 @@ $("paymentModal")?.addEventListener("click", event => {
   }
 });
 
-/* --------------------------------------------------
-   PAYMENT RECEIPT UPLOAD
--------------------------------------------------- */
+/* PAYMENT RECEIPT UPLOAD */
 
-$("uploadReceiptButton")?.addEventListener(
-  "click",
-  async () => {
-    const button = $("uploadReceiptButton");
-    const file = $("receiptFile")?.files?.[0];
+$("uploadReceiptButton")?.addEventListener("click", async () => {
+  const button = $("uploadReceiptButton");
+  const file = $("receiptFile")?.files?.[0];
 
-    if (isUploadingReceipt) return;
+  if (isUploadingReceipt) return;
 
-    if (!currentOrderId || !currentReceiptToken) {
-      return notify(
-        "اطلاعات سفارش معتبر نیست. با فروشگاه تماس بگیرید.",
-        "error"
-      );
-    }
+  if (!currentOrderId || !currentReceiptToken) {
+    return notify(
+      "اطلاعات سفارش معتبر نیست. با فروشگاه تماس بگیرید.",
+      "error"
+    );
+  }
 
-    if (!file) {
-      return notify(
-        "ابتدا تصویر رسید را انتخاب کنید.",
-        "error"
-      );
-    }
+  if (!file) {
+    return notify("ابتدا تصویر رسید را انتخاب کنید.", "error");
+  }
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp"
-    ];
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
-    if (!allowedTypes.includes(file.type)) {
-      return notify(
-        "فرمت تصویر باید JPG، PNG یا WEBP باشد.",
-        "error"
-      );
-    }
+  if (!allowedTypes.includes(file.type)) {
+    return notify("فرمت تصویر باید JPG، PNG یا WEBP باشد.", "error");
+  }
 
-    if (!file.size || file.size > 5 * 1024 * 1024) {
-      return notify(
-        "حجم تصویر باید حداکثر ۵ مگابایت باشد.",
-        "error"
-      );
-    }
+  if (!file.size || file.size > 5 * 1024 * 1024) {
+    return notify("حجم تصویر باید حداکثر ۵ مگابایت باشد.", "error");
+  }
 
-    isUploadingReceipt = true;
+  isUploadingReceipt = true;
+  setLoading(button, true, "در حال ارسال رسید...");
 
-    setLoading(button, true, "در حال ارسال رسید...");
+  try {
+    const formData = new FormData();
+    formData.append("order_id", currentOrderId);
+    formData.append("token", currentReceiptToken);
+    formData.append("file", file);
+
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/upload-payment-receipt`,
+      {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY },
+        body: formData
+      }
+    );
+
+    let result = {};
 
     try {
-      const formData = new FormData();
-
-      formData.append("order_id", currentOrderId);
-      formData.append("token", currentReceiptToken);
-      formData.append("file", file);
-
-      const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/upload-payment-receipt`,
-        {
-          method: "POST",
-          headers: {
-            apikey: SUPABASE_KEY
-          },
-          body: formData
-        }
-      );
-
-      let result = {};
-
-      try {
-        result = await response.json();
-      } catch {
-        throw new Error("پاسخ سرور برای ارسال رسید معتبر نیست.");
-      }
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.error || "ارسال رسید ناموفق بود."
-        );
-      }
-
-      currentReceiptToken = null;
-      currentOrderId = null;
-
-      if ($("receiptFile")) {
-        $("receiptFile").value = "";
-        $("receiptFile").disabled = true;
-      }
-
-      hideElement("paymentModal");
-
-      notify(
-        "رسید با موفقیت ارسال شد. منتظر بررسی مدیریت باشید."
-      );
-
-    } catch (error) {
-      console.error("Receipt upload:", error);
-
-      notify(
-        error.message || "ارسال رسید ناموفق بود.",
-        "error"
-      );
-
-    } finally {
-      isUploadingReceipt = false;
-      setLoading(button, false);
+      result = await response.json();
+    } catch {
+      throw new Error("پاسخ سرور برای ارسال رسید معتبر نیست.");
     }
-  }
-);
 
-/* --------------------------------------------------
-   ADMIN AUTHENTICATION
--------------------------------------------------- */
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "ارسال رسید ناموفق بود.");
+    }
+
+    currentReceiptToken = null;
+    currentOrderId = null;
+
+    if ($("receiptFile")) {
+      $("receiptFile").value = "";
+      $("receiptFile").disabled = true;
+    }
+
+    hideElement("paymentModal");
+    notify("رسید با موفقیت ارسال شد. منتظر بررسی مدیریت باشید.");
+
+  } catch (error) {
+    console.error("Receipt upload:", error);
+    notify(error.message || "ارسال رسید ناموفق بود.", "error");
+
+  } finally {
+    isUploadingReceipt = false;
+    setLoading(button, false);
+  }
+});/* ADMIN AUTHENTICATION */
 
 async function verifyAdminAccess() {
   const { data, error } = await db.rpc("is_admin");
@@ -1458,7 +1292,6 @@ async function verifyAdminAccess() {
 async function openAdminPanel() {
   try {
     const { data, error } = await db.auth.getSession();
-
     if (error) throw error;
 
     if (!data?.session) {
@@ -1483,103 +1316,78 @@ async function openAdminPanel() {
 
   } catch (error) {
     console.error("Open admin:", error);
-
-    notify(
-      "خطا در باز کردن پنل مدیریت.",
-      "error"
-    );
+    notify("خطا در باز کردن پنل مدیریت.", "error");
   }
 }
 
 window.openAdminPanel = openAdminPanel;
 
-$("adminAccessButton")?.addEventListener(
-  "click",
-  openAdminPanel
-);
+$("adminAccessButton")?.addEventListener("click", openAdminPanel);
 
-$("loginForm")?.addEventListener(
-  "submit",
-  async event => {
-    event.preventDefault();
+$("loginForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
 
-    const form = $("loginForm");
-    const button = form.querySelector(
-      'button[type="submit"]'
+  const form = $("loginForm");
+  const button = form.querySelector('button[type="submit"]');
+
+  const email = $("adminEmail")?.value.trim() || "";
+  const password = $("adminPassword")?.value || "";
+
+  if (!email || !password) {
+    return setMessage(
+      "loginMessage",
+      "ایمیل و رمز عبور را وارد کنید.",
+      true
+    );
+  }
+
+  setLoading(button, true, "در حال ورود...");
+  setMessage("loginMessage", "");
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    currentUser = data.user;
+
+    if (!(await verifyAdminAccess())) {
+      await db.auth.signOut();
+      currentUser = null;
+      throw new Error("این حساب دسترسی مدیریت ندارد.");
+    }
+
+    notify("ورود موفقیت‌آمیز بود.");
+    await openAdminPanel();
+
+  } catch (error) {
+    console.error("Admin login:", error);
+
+    setMessage(
+      "loginMessage",
+      error.message || "ورود ناموفق بود.",
+      true
     );
 
-    const email =
-      $("adminEmail")?.value.trim() || "";
-
-    const password =
-      $("adminPassword")?.value || "";
-
-    if (!email || !password) {
-      return setMessage(
-        "loginMessage",
-        "ایمیل و رمز عبور را وارد کنید.",
-        true
-      );
-    }
-
-    setLoading(button, true, "در حال ورود...");
-    setMessage("loginMessage", "");
-
-    try {
-      const { data, error } =
-        await db.auth.signInWithPassword({
-          email,
-          password
-        });
-
-      if (error) throw error;
-
-      currentUser = data.user;
-
-      if (!(await verifyAdminAccess())) {
-        await db.auth.signOut();
-        currentUser = null;
-
-        throw new Error(
-          "این حساب دسترسی مدیریت ندارد."
-        );
-      }
-
-      notify("ورود موفقیت‌آمیز بود.");
-
-      await openAdminPanel();
-
-    } catch (error) {
-      console.error("Admin login:", error);
-
-      setMessage(
-        "loginMessage",
-        error.message || "ورود ناموفق بود.",
-        true
-      );
-
-    } finally {
-      setLoading(button, false);
-    }
+  } finally {
+    setLoading(button, false);
   }
-);
+});
 
-$("logoutButton")?.addEventListener(
-  "click",
-  async () => {
-    const { error } = await db.auth.signOut();
+$("logoutButton")?.addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
 
-    if (error) {
-      return notify("خروج ناموفق بود.", "error");
-    }
-
-    currentUser = null;
-
-    showStore();
-
-    notify("با موفقیت خارج شدید.");
+  if (error) {
+    return notify("خروج ناموفق بود.", "error");
   }
-);
+
+  currentUser = null;
+  showStore();
+  notify("با موفقیت خارج شدید.");
+});
 
 db.auth.onAuthStateChange((event, session) => {
   currentUser = session?.user || null;
@@ -1589,54 +1397,40 @@ db.auth.onAuthStateChange((event, session) => {
   }
 });
 
-/* --------------------------------------------------
-   ADMIN TABS
--------------------------------------------------- */
+/* ADMIN TABS */
 
-document.querySelectorAll(".admin-tab")
-  .forEach(tab => {
-    tab.addEventListener("click", async function () {
-      const target = this.dataset.tab;
+document.querySelectorAll(".admin-tab").forEach(tab => {
+  tab.addEventListener("click", async function () {
+    const target = this.dataset.tab;
 
-      document.querySelectorAll(".admin-tab")
-        .forEach(item => item.classList.remove("active"));
+    document.querySelectorAll(".admin-tab")
+      .forEach(item => item.classList.remove("active"));
 
-      document.querySelectorAll(".admin-section")
-        .forEach(section => {
-          section.classList.remove("active");
-          section.style.display = "none";
-        });
+    document.querySelectorAll(".admin-section")
+      .forEach(section => {
+        section.classList.remove("active");
+        section.style.display = "none";
+      });
 
-      this.classList.add("active");
+    this.classList.add("active");
 
-      const section = $(target);
+    const section = $(target);
 
-      if (section) {
-        section.classList.add("active");
-        section.style.display = "block";
-      }
+    if (section) {
+      section.classList.add("active");
+      section.style.display = "block";
+    }
 
-      if (target === "productsAdmin") {
-        await loadAdminProducts();
-      }
-
-      if (target === "ordersAdmin") {
-        await loadAdminOrders();
-      }
-
-      if (target === "settingsAdmin") {
-        await loadAdminSettings();
-      }
-    });
+    if (target === "productsAdmin") await loadAdminProducts();
+    if (target === "ordersAdmin") await loadAdminOrders();
+    if (target === "settingsAdmin") await loadAdminSettings();
   });
+});
 
-/* --------------------------------------------------
-   ADMIN PRODUCTS
--------------------------------------------------- */
+/* ADMIN PRODUCTS LIST */
 
 async function loadAdminProducts() {
   const box = $("adminProductsList");
-
   if (!box) return;
 
   box.innerHTML = "در حال دریافت محصولات...";
@@ -1658,13 +1452,8 @@ async function loadAdminProducts() {
       <div class="admin-product-item">
         <div class="admin-product-info">
           <strong>${escapeHTML(product.name)}</strong>
-
           <p>${money(product.price_toman)}</p>
-
-          <small>
-            موجودی: ${Number(product.stock) || 0}
-          </small>
-
+          <small>موجودی: ${Number(product.stock) || 0}</small>
           <small>
             ${
               product.is_active
@@ -1695,20 +1484,16 @@ async function loadAdminProducts() {
 
   } catch (error) {
     console.error("Admin products:", error);
-
     box.innerHTML = "خطا در دریافت محصولات.";
   }
 }
 
 window.loadAdminProducts = loadAdminProducts;
 
-/* --------------------------------------------------
-   ADMIN ORDERS
--------------------------------------------------- */
+/* ADMIN ORDERS */
 
 async function loadAdminOrders() {
   const box = $("adminOrdersList");
-
   if (!box) return;
 
   box.innerHTML = "در حال دریافت سفارش‌ها...";
@@ -1782,35 +1567,12 @@ async function loadAdminOrders() {
         <div class="admin-order-item">
           <h3>سفارش ${escapeHTML(order.id)}</h3>
 
-          <p>
-            نام مشتری:
-            ${escapeHTML(order.customer_name || "")}
-          </p>
-
-          <p>
-            شماره تماس:
-            ${escapeHTML(order.phone || "")}
-          </p>
-
-          <p>
-            شهر:
-            ${escapeHTML(order.city || "")}
-          </p>
-
-          <p>
-            آدرس:
-            ${escapeHTML(order.address || "")}
-          </p>
-
-          <p>
-            کد پستی:
-            ${escapeHTML(order.postal_code || "")}
-          </p>
-
-          <p>
-            مبلغ:
-            ${money(order.total_toman)}
-          </p>
+          <p>نام مشتری: ${escapeHTML(order.customer_name || "")}</p>
+          <p>شماره تماس: ${escapeHTML(order.phone || "")}</p>
+          <p>شهر: ${escapeHTML(order.city || "")}</p>
+          <p>آدرس: ${escapeHTML(order.address || "")}</p>
+          <p>کد پستی: ${escapeHTML(order.postal_code || "")}</p>
+          <p>مبلغ: ${money(order.total_toman)}</p>
 
           <p>
             وضعیت:
@@ -1847,16 +1609,13 @@ async function loadAdminOrders() {
 
   } catch (error) {
     console.error("Admin orders:", error);
-
     box.innerHTML = "خطا در دریافت سفارش‌ها.";
   }
 }
 
 window.loadAdminOrders = loadAdminOrders;
 
-/* --------------------------------------------------
-   ORDER STATUS
--------------------------------------------------- */
+/* ORDER STATUS */
 
 async function updateOrderStatus(id, status) {
   const allowed = [
@@ -1870,10 +1629,7 @@ async function updateOrderStatus(id, status) {
   ];
 
   if (!allowed.includes(status)) {
-    return notify(
-      "وضعیت سفارش معتبر نیست.",
-      "error"
-    );
+    return notify("وضعیت سفارش معتبر نیست.", "error");
   }
 
   try {
@@ -1893,22 +1649,15 @@ async function updateOrderStatus(id, status) {
     }
 
     await loadAdminOrders();
-
     notify("وضعیت سفارش به‌روزرسانی شد.");
 
   } catch (error) {
     console.error("Update order status:", error);
-
-    notify(
-      error.message || "تغییر وضعیت سفارش ناموفق بود.",
-      "error"
-    );
+    notify(error.message || "تغییر وضعیت سفارش ناموفق بود.", "error");
   }
 }
 
-/* --------------------------------------------------
-   VIEW RECEIPT
--------------------------------------------------- */
+/* VIEW RECEIPT */
 
 async function viewReceipt(id) {
   try {
@@ -1924,15 +1673,12 @@ async function viewReceipt(id) {
       !data?.receipt_path ||
       data.receipt_path.startsWith("uploading:")
     ) {
-      throw new Error(
-        "رسید برای این سفارش موجود نیست."
-      );
+      throw new Error("رسید برای این سفارش موجود نیست.");
     }
 
-    const { data: signed, error: signedError } =
-      await db.storage
-        .from("payment-receipts")
-        .createSignedUrl(data.receipt_path, 300);
+    const { data: signed, error: signedError } = await db.storage
+      .from("payment-receipts")
+      .createSignedUrl(data.receipt_path, 300);
 
     if (signedError) throw signedError;
 
@@ -1948,20 +1694,14 @@ async function viewReceipt(id) {
 
   } catch (error) {
     console.error("View receipt:", error);
-
-    notify(
-      error.message || "نمایش رسید ناموفق بود.",
-      "error"
-    );
+    notify(error.message || "نمایش رسید ناموفق بود.", "error");
   }
 }
 
 window.updateOrderStatus = updateOrderStatus;
 window.viewReceipt = viewReceipt;
 
-/* --------------------------------------------------
-   ADMIN SETTINGS
--------------------------------------------------- */
+/* ADMIN SETTINGS */
 
 async function loadAdminSettings() {
   try {
@@ -1982,85 +1722,63 @@ async function loadAdminSettings() {
     };
 
     Object.entries(fields).forEach(([id, value]) => {
-      if ($(id)) {
-        $(id).value = value || "";
-      }
+      if ($(id)) $(id).value = value || "";
     });
 
   } catch (error) {
     console.error("Load settings:", error);
-
-    notify(
-      "دریافت تنظیمات فروشگاه ناموفق بود.",
-      "error"
-    );
+    notify("دریافت تنظیمات فروشگاه ناموفق بود.", "error");
   }
 }
 
 window.loadAdminSettings = loadAdminSettings;
 
-/* فقط یک رویداد ذخیره تنظیمات وجود دارد. */
-$("settingsForm")?.addEventListener(
-  "submit",
-  async event => {
-    event.preventDefault();
+$("settingsForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
 
-    const form = $("settingsForm");
+  const form = $("settingsForm");
+  const button = form.querySelector('button[type="submit"]');
 
-    const button = form.querySelector(
-      'button[type="submit"]'
+  const settings = {
+    id: "main",
+    store_name: $("settingStoreName")?.value.trim() || "",
+    bank_name: $("settingBankName")?.value.trim() || "",
+    card_number: $("settingCardNumber")?.value.trim() || "",
+    account_holder: $("settingAccountHolder")?.value.trim() || "",
+    payment_note: $("settingPaymentNote")?.value.trim() || "",
+    updated_at: new Date().toISOString()
+  };
+
+  setLoading(button, true, "در حال ذخیره...");
+
+  try {
+    const { error } = await db
+      .from("store_settings")
+      .upsert(settings, { onConflict: "id" });
+
+    if (error) throw error;
+
+    setMessage("settingsMessage", "تنظیمات با موفقیت ذخیره شد.");
+    notify("تنظیمات فروشگاه ذخیره شد.");
+
+  } catch (error) {
+    console.error("Save settings:", error);
+
+    setMessage(
+      "settingsMessage",
+      error.message || "ذخیره تنظیمات ناموفق بود.",
+      true
     );
 
-    const settings = {
-      id: "main",
-      store_name: $("settingStoreName")?.value.trim() || "",
-      bank_name: $("settingBankName")?.value.trim() || "",
-      card_number: $("settingCardNumber")?.value.trim() || "",
-      account_holder: $("settingAccountHolder")?.value.trim() || "",
-      payment_note: $("settingPaymentNote")?.value.trim() || "",
-      updated_at: new Date().toISOString()
-    };
-
-    setLoading(button, true, "در حال ذخیره...");
-
-    try {
-      const { error } = await db
-        .from("store_settings")
-        .upsert(settings, {
-          onConflict: "id"
-        });
-
-      if (error) throw error;
-
-      setMessage(
-        "settingsMessage",
-        "تنظیمات با موفقیت ذخیره شد."
-      );
-
-      notify("تنظیمات فروشگاه ذخیره شد.");
-
-    } catch (error) {
-      console.error("Save settings:", error);
-
-      setMessage(
-        "settingsMessage",
-        error.message || "ذخیره تنظیمات ناموفق بود.",
-        true
-      );
-
-    } finally {
-      setLoading(button, false);
-    }
+  } finally {
+    setLoading(button, false);
   }
-);
+});
 
-/* --------------------------------------------------
-   PRODUCT COLOR EDITOR
--------------------------------------------------- */
+/* PRODUCT COLOR EDITOR */
 
 function ensureColorEditor() {
   const form = $("productForm");
-
   if (!form || $("gildaColorEditor")) return;
 
   const editor = document.createElement("div");
@@ -2070,7 +1788,6 @@ function ensureColorEditor() {
 
   editor.innerHTML = `
     <h3>مدیریت رنگ‌بندی محصول</h3>
-
     <div id="gildaColorRows"></div>
 
     <button type="button"
@@ -2090,18 +1807,14 @@ function ensureColorEditor() {
   const description = $("productDescription");
 
   if (description?.parentElement) {
-    description.parentElement.insertAdjacentElement(
-      "afterend",
-      editor
-    );
+    description.parentElement.insertAdjacentElement("afterend", editor);
   } else {
     form.appendChild(editor);
   }
 
-  $("gildaAddColor")?.addEventListener(
-    "click",
-    () => addAdminColorRow()
-  );
+  $("gildaAddColor")?.addEventListener("click", () => {
+    addAdminColorRow();
+  });
 
   renderAdminColorRows();
 }
@@ -2119,89 +1832,69 @@ function addAdminColorRow(color = {}) {
 
 function renderAdminColorRows() {
   const box = $("gildaColorRows");
-
   if (!box) return;
 
-  box.innerHTML = adminColorRows
-    .map((color, index) => `
-      <div class="gilda-color-row">
-        <input
-          type="text"
-          data-color-name="${index}"
-          value="${escapeHTML(color.name)}"
-          placeholder="نام رنگ"
-        >
+  box.innerHTML = adminColorRows.map((color, index) => `
+    <div class="gilda-color-row">
+      <input type="text"
+        data-color-name="${index}"
+        value="${escapeHTML(color.name)}"
+        placeholder="نام رنگ">
 
-        <input
-          type="color"
-          data-color-hex="${index}"
-          value="${
-            /^#[0-9a-fA-F]{6}$/.test(color.hex_color)
-              ? color.hex_color
-              : "#000000"
-          }"
-          aria-label="کد رنگ"
-        >
+      <input type="color"
+        data-color-hex="${index}"
+        value="${
+          /^#[0-9a-fA-F]{6}$/.test(color.hex_color)
+            ? color.hex_color
+            : "#000000"
+        }"
+        aria-label="کد رنگ">
 
-        <input
-          type="number"
-          min="0"
-          step="1"
-          data-color-stock="${index}"
-          value="${Number(color.stock)}"
-          placeholder="موجودی"
-        >
+      <input type="number"
+        min="0"
+        step="1"
+        data-color-stock="${index}"
+        value="${Number(color.stock)}"
+        placeholder="موجودی">
 
-        <button
-          type="button"
-          data-color-remove="${index}"
-        >
-          ${color.id ? "صفرکردن" : "حذف"}
-        </button>
-      </div>
-    `).join("");
+      <button type="button" data-color-remove="${index}">
+        ${color.id ? "صفرکردن" : "حذف"}
+      </button>
+    </div>
+  `).join("");
 
-  box.querySelectorAll("[data-color-name]")
-    .forEach(input => {
-      input.addEventListener("input", () => {
-        adminColorRows[
-          Number(input.dataset.colorName)
-        ].name = input.value;
-      });
+  box.querySelectorAll("[data-color-name]").forEach(input => {
+    input.addEventListener("input", () => {
+      adminColorRows[Number(input.dataset.colorName)].name = input.value;
     });
+  });
 
-  box.querySelectorAll("[data-color-hex]")
-    .forEach(input => {
-      input.addEventListener("input", () => {
-        adminColorRows[
-          Number(input.dataset.colorHex)
-        ].hex_color = input.value;
-      });
+  box.querySelectorAll("[data-color-hex]").forEach(input => {
+    input.addEventListener("input", () => {
+      adminColorRows[Number(input.dataset.colorHex)].hex_color = input.value;
     });
+  });
 
-  box.querySelectorAll("[data-color-stock]")
-    .forEach(input => {
-      input.addEventListener("input", () => {
-        adminColorRows[
-          Number(input.dataset.colorStock)
-        ].stock = Number(input.value);
-      });
+  box.querySelectorAll("[data-color-stock]").forEach(input => {
+    input.addEventListener("input", () => {
+      adminColorRows[Number(input.dataset.colorStock)].stock =
+        Number(input.value);
     });
+  });
 
-  box.querySelectorAll("[data-color-remove]")
-    .forEach(button => {
-      button.addEventListener("click", () => {
-        const index = Number(button.dataset.colorRemove);
+  box.querySelectorAll("[data-color-remove]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.colorRemove);
 
-        if (adminColorRows[index]?.id) {
-          adminColorRows[index].stock = 0;
-        } else {
-          adminColorRows.splice(index, 1);
-        }
+      if (adminColorRows[index]?.id) {
+        adminColorRows[index].stock = 0;
+      } else {
+        adminColorRows.splice(index, 1);
+      }
 
-        renderAdminColorRows();
-      });
+      renderAdminColorRows();
     });
+  });
 }
 
 async function saveAdminColors(productId) {
@@ -2218,25 +1911,18 @@ async function saveAdminColors(productId) {
   );
 
   if (new Set(names).size !== names.length) {
-    throw new Error(
-      "نام رنگ‌ها نباید تکراری باشد."
-    );
+    throw new Error("نام رنگ‌ها نباید تکراری باشد.");
   }
 
   rows.forEach(color => {
-    if (
-      !Number.isInteger(color.stock) ||
-      color.stock < 0
-    ) {
+    if (!Number.isInteger(color.stock) || color.stock < 0) {
       throw new Error(
         "موجودی هر رنگ باید عدد صحیح و صفر یا بیشتر باشد."
       );
     }
 
     if (!/^#[0-9a-fA-F]{6}$/.test(color.hex_color)) {
-      throw new Error(
-        `کد رنگ «${color.name}» معتبر نیست.`
-      );
+      throw new Error(`کد رنگ «${color.name}» معتبر نیست.`);
     }
   });
 
@@ -2253,205 +1939,178 @@ async function saveAdminColors(productId) {
 
   const { error } = await db
     .from("product_colors")
-    .upsert(payload, {
-      onConflict: "id"
-    });
+    .upsert(payload, { onConflict: "id" });
 
   if (error) throw error;
 
-  return rows.reduce(
-    (sum, color) => sum + color.stock,
-    0
-  );
+  return rows.reduce((sum, color) => sum + color.stock, 0);
 }
 
 ensureColorEditor();
 
-/* --------------------------------------------------
-   SAVE PRODUCT
--------------------------------------------------- */
+/* SAVE PRODUCT - ANDROID GALLERY FIX */
 
-$("productForm")?.addEventListener(
-  "submit",
-  async event => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
+$("productForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
 
-    const form = $("productForm");
+  const form = $("productForm");
+  const button = form.querySelector('button[type="submit"]');
 
-    const button = form.querySelector(
-      'button[type="submit"]'
+  const existingId = $("productId")?.value || "";
+  const name = $("productName")?.value.trim() || "";
+  const category = $("productCategory")?.value || "";
+  const price = Number($("productPrice")?.value);
+  const manualStock = Number($("productStock")?.value);
+  const description = $("productDescription")?.value.trim() || "";
+
+  const files = getSelectedProductFiles($("productImage"));
+
+  if (
+    !name ||
+    !category ||
+    !Number.isFinite(price) ||
+    price <= 0 ||
+    !Number.isInteger(manualStock) ||
+    manualStock < 0
+  ) {
+    return setMessage(
+      "productMessage",
+      "اطلاعات محصول را به‌درستی وارد کنید.",
+      true
     );
+  }
 
-    const existingId = $("productId")?.value || "";
-    const name = $("productName")?.value.trim() || "";
-    const category = $("productCategory")?.value || "";
-    const price = Number($("productPrice")?.value);
-    const manualStock = Number($("productStock")?.value);
-    const description =
-      $("productDescription")?.value.trim() || "";
-
-    const files = Array.from(
-      $("productImage")?.files || []
+  if (files.length > 10) {
+    return setMessage(
+      "productMessage",
+      "حداکثر ۱۰ تصویر برای هر محصول انتخاب کنید.",
+      true
     );
+  }
 
+  const namedColors = adminColorRows.filter(
+    color => String(color.name || "").trim()
+  );
+
+  for (const color of namedColors) {
     if (
-      !name ||
-      !category ||
-      !Number.isFinite(price) ||
-      price <= 0 ||
-      !Number.isInteger(manualStock) ||
-      manualStock < 0
+      !Number.isInteger(Number(color.stock)) ||
+      Number(color.stock) < 0
     ) {
       return setMessage(
         "productMessage",
-        "اطلاعات محصول را به‌درستی وارد کنید.",
+        "موجودی رنگ باید عدد صحیح و صفر یا بیشتر باشد.",
         true
       );
     }
+  }
 
-    if (files.length > 10) {
-      return setMessage(
-        "productMessage",
-        "حداکثر ۱۰ تصویر برای هر محصول انتخاب کنید.",
-        true
-      );
+  setLoading(button, true, "در حال ذخیره محصول و رنگ‌ها...");
+
+  try {
+    const productData = {
+      name,
+      category,
+      price_toman: price,
+      stock: namedColors.length
+        ? namedColors.reduce(
+            (sum, color) => sum + Number(color.stock),
+            0
+          )
+        : manualStock,
+      description
+    };
+
+    if (files.length) {
+      const uploaded = [];
+
+      for (const file of files) {
+        uploaded.push(await uploadProductImage(file));
+      }
+
+      productData.image_urls = uploaded;
+      productData.image_url = uploaded[0] || null;
     }
 
-    const namedColors = adminColorRows.filter(
-      color => String(color.name || "").trim()
-    );
+    let productId = existingId;
 
-    for (const color of namedColors) {
-      if (
-        !Number.isInteger(Number(color.stock)) ||
-        Number(color.stock) < 0
-      ) {
-        return setMessage(
-          "productMessage",
-          "موجودی رنگ باید عدد صحیح و صفر یا بیشتر باشد.",
-          true
+    if (existingId) {
+      const { data, error } = await db
+        .from("products")
+        .update(productData)
+        .eq("id", existingId)
+        .select("id")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        throw new Error(
+          "محصول ویرایش نشد؛ دسترسی مدیریت را بررسی کنید."
         );
       }
+
+    } else {
+      productData.is_active = true;
+
+      const { data, error } = await db
+        .from("products")
+        .insert(productData)
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      productId = data.id;
     }
 
-    setLoading(
-      button,
-      true,
-      "در حال ذخیره محصول و رنگ‌ها..."
+    if (namedColors.length) {
+      await saveAdminColors(productId);
+    }
+
+    form.reset();
+    clearProductImageSelection();
+
+    if ($("productId")) $("productId").value = "";
+
+    if ($("existingImages")) {
+      $("existingImages").innerHTML = "";
+    }
+
+    if ($("cancelEdit")) {
+      $("cancelEdit").style.display = "none";
+    }
+
+    adminColorRows = [];
+    renderAdminColorRows();
+
+    setMessage(
+      "productMessage",
+      "محصول و رنگ‌بندی با موفقیت ذخیره شدند."
     );
 
-    try {
-      const productData = {
-        name,
-        category,
-        price_toman: price,
-        stock: namedColors.length
-          ? namedColors.reduce(
-              (sum, color) => sum + Number(color.stock),
-              0
-            )
-          : manualStock,
-        description
-      };
+    notify("محصول و رنگ‌بندی ذخیره شدند.");
 
-      if (files.length) {
-        const uploaded = [];
+    await Promise.all([
+      loadAdminProducts(),
+      loadProducts()
+    ]);
 
-        for (const file of files) {
-          uploaded.push(
-            await uploadProductImage(file)
-          );
-        }
+  } catch (error) {
+    console.error("Save product/colors:", error);
 
-        productData.image_urls = uploaded;
-        productData.image_url = uploaded[0] || null;
-      }
+    setMessage(
+      "productMessage",
+      error.message || "ذخیره محصول ناموفق بود.",
+      true
+    );
 
-      let productId = existingId;
+  } finally {
+    setLoading(button, false);
+  }
+}, true);
 
-      if (existingId) {
-        const { data, error } = await db
-          .from("products")
-          .update(productData)
-          .eq("id", existingId)
-          .select("id")
-          .maybeSingle();
-
-        if (error) throw error;
-
-        if (!data) {
-          throw new Error(
-            "محصول ویرایش نشد؛ دسترسی مدیریت را بررسی کنید."
-          );
-        }
-
-      } else {
-        productData.is_active = true;
-
-        const { data, error } = await db
-          .from("products")
-          .insert(productData)
-          .select("id")
-          .single();
-
-        if (error) throw error;
-
-        productId = data.id;
-      }
-
-      if (namedColors.length) {
-        await saveAdminColors(productId);
-      }
-
-      form.reset();
-
-      if ($("productId")) {
-        $("productId").value = "";
-      }
-
-      if ($("existingImages")) {
-        $("existingImages").innerHTML = "";
-      }
-
-      if ($("cancelEdit")) {
-        $("cancelEdit").style.display = "none";
-      }
-
-      adminColorRows = [];
-      renderAdminColorRows();
-
-      setMessage(
-        "productMessage",
-        "محصول و رنگ‌بندی با موفقیت ذخیره شدند."
-      );
-
-      notify("محصول و رنگ‌بندی ذخیره شدند.");
-
-      await Promise.all([
-        loadAdminProducts(),
-        loadProducts()
-      ]);
-
-    } catch (error) {
-      console.error("Save product/colors:", error);
-
-      setMessage(
-        "productMessage",
-        error.message || "ذخیره محصول ناموفق بود.",
-        true
-      );
-
-    } finally {
-      setLoading(button, false);
-    }
-  },
-  true
-);
-
-/* --------------------------------------------------
-   EDIT PRODUCT
--------------------------------------------------- */
+/* EDIT PRODUCT */
 
 async function editProduct(id) {
   try {
@@ -2471,22 +2130,18 @@ async function editProduct(id) {
     $("productPrice").value = data.price_toman ?? "";
     $("productStock").value = data.stock ?? 0;
     $("productDescription").value = data.description || "";
-    $("productImage").value = "";
+
+    clearProductImageSelection();
 
     const urls = await productImages(data);
 
     if ($("existingImages")) {
-      $("existingImages").innerHTML = urls
-        .map(url => `
-          <img src="${escapeHTML(url)}" alt="تصویر فعلی">
-        `)
-        .join("");
+      $("existingImages").innerHTML = urls.map(url => `
+        <img src="${escapeHTML(url)}" alt="تصویر فعلی">
+      `).join("");
     }
 
-    const {
-      data: colors,
-      error: colorError
-    } = await db
+    const { data: colors, error: colorError } = await db
       .from("product_colors")
       .select("*")
       .eq("product_id", id)
@@ -2514,11 +2169,7 @@ async function editProduct(id) {
 
   } catch (error) {
     console.error("Edit product:", error);
-
-    notify(
-      error.message || "دریافت اطلاعات محصول ناموفق بود.",
-      "error"
-    );
+    notify(error.message || "دریافت اطلاعات محصول ناموفق بود.", "error");
   }
 }
 
@@ -2526,12 +2177,9 @@ window.editProduct = editProduct;
 
 $("cancelEdit")?.addEventListener("click", () => {
   adminColorRows = [];
-
   renderAdminColorRows();
 
-  if ($("productId")) {
-    $("productId").value = "";
-  }
+  if ($("productId")) $("productId").value = "";
 
   if ($("existingImages")) {
     $("existingImages").innerHTML = "";
@@ -2542,21 +2190,17 @@ $("cancelEdit")?.addEventListener("click", () => {
   }
 
   $("productForm")?.reset();
-
+  clearProductImageSelection();
   setMessage("productMessage", "");
 });
 
-/* --------------------------------------------------
-   PRODUCT ACTIVE / INACTIVE
--------------------------------------------------- */
+/* PRODUCT ACTIVE / INACTIVE */
 
 async function toggleProductStatus(id, active) {
   try {
     const { data, error } = await db
       .from("products")
-      .update({
-        is_active: Boolean(active)
-      })
+      .update({ is_active: Boolean(active) })
       .eq("id", id)
       .select("id")
       .maybeSingle();
@@ -2578,19 +2222,13 @@ async function toggleProductStatus(id, active) {
 
   } catch (error) {
     console.error("Toggle product:", error);
-
-    notify(
-      error.message || "تغییر وضعیت محصول ناموفق بود.",
-      "error"
-    );
+    notify(error.message || "تغییر وضعیت محصول ناموفق بود.", "error");
   }
 }
 
 window.toggleProductStatus = toggleProductStatus;
 
-/* --------------------------------------------------
-   DELETE PRODUCT - VERIFIED RESULT
--------------------------------------------------- */
+/* DELETE PRODUCT */
 
 async function deleteProduct(id) {
   if (!id) {
@@ -2604,11 +2242,8 @@ async function deleteProduct(id) {
   if (!confirmed) return;
 
   try {
-    /* Confirm an active authenticated session. */
-    const {
-      data: sessionData,
-      error: sessionError
-    } = await db.auth.getSession();
+    const { data: sessionData, error: sessionError } =
+      await db.auth.getSession();
 
     if (sessionError) throw sessionError;
 
@@ -2620,11 +2255,8 @@ async function deleteProduct(id) {
 
     currentUser = sessionData.session.user;
 
-    /* Verify administrator permissions. */
-    const {
-      data: admin,
-      error: adminError
-    } = await db.rpc("is_admin");
+    const { data: admin, error: adminError } =
+      await db.rpc("is_admin");
 
     if (adminError) throw adminError;
 
@@ -2634,30 +2266,17 @@ async function deleteProduct(id) {
       );
     }
 
-    /* Check whether the product exists in order history. */
-    const {
-      count,
-      error: countError
-    } = await db
+    const { count, error: countError } = await db
       .from("order_items")
-      .select("id", {
-        count: "exact",
-        head: true
-      })
+      .select("id", { count: "exact", head: true })
       .eq("product_id", id);
 
     if (countError) throw countError;
 
-    /* Preserve products referenced by previous orders. */
     if (Number(count) > 0) {
-      const {
-        data,
-        error
-      } = await db
+      const { data, error } = await db
         .from("products")
-        .update({
-          is_active: false
-        })
+        .update({ is_active: false })
         .eq("id", id)
         .select("id")
         .maybeSingle();
@@ -2678,15 +2297,10 @@ async function deleteProduct(id) {
       notify(
         "محصول از فروشگاه پنهان شد و سوابق سفارش حفظ شدند."
       );
-
       return;
     }
 
-    /* Try physical deletion and verify that a row was deleted. */
-    const {
-      data: deleted,
-      error: deleteError
-    } = await db
+    const { data: deleted, error: deleteError } = await db
       .from("products")
       .delete()
       .eq("id", id)
@@ -2699,25 +2313,15 @@ async function deleteProduct(id) {
         deleteError
       );
 
-      /* If another database reference prevents deletion,
-         hide the product instead of losing its history. */
-      const {
-        data: archived,
-        error: archiveError
-      } = await db
+      const { data: archived, error: archiveError } = await db
         .from("products")
-        .update({
-          is_active: false
-        })
+        .update({ is_active: false })
         .eq("id", id)
         .select("id")
         .maybeSingle();
 
       if (archiveError) throw archiveError;
-
-      if (!archived) {
-        throw deleteError;
-      }
+      if (!archived) throw deleteError;
 
       await Promise.all([
         loadAdminProducts(),
@@ -2727,7 +2331,6 @@ async function deleteProduct(id) {
       notify(
         "حذف فیزیکی ممکن نبود؛ محصول از فروشگاه پنهان شد."
       );
-
       return;
     }
 
@@ -2746,31 +2349,23 @@ async function deleteProduct(id) {
 
   } catch (error) {
     console.error("DELETE PRODUCT ERROR:", error);
-
-    notify(
-      error.message || "حذف محصول ناموفق بود.",
-      "error"
-    );
+    notify(error.message || "حذف محصول ناموفق بود.", "error");
   }
 }
 
 window.deleteProduct = deleteProduct;
 
-/* --------------------------------------------------
-   MOBILE NAVIGATION DRAWER
--------------------------------------------------- */
+/* MOBILE NAVIGATION DRAWER */
 
 function openDrawer() {
   $("sideDrawer")?.classList.add("active");
   $("drawerBackdrop")?.classList.add("active");
-
   document.body.classList.add("no-scroll");
 }
 
 function closeDrawer() {
   $("sideDrawer")?.classList.remove("active");
   $("drawerBackdrop")?.classList.remove("active");
-
   document.body.classList.remove("no-scroll");
 }
 
@@ -2778,14 +2373,12 @@ $("openMenu")?.addEventListener("click", openDrawer);
 $("closeMenu")?.addEventListener("click", closeDrawer);
 $("drawerBackdrop")?.addEventListener("click", closeDrawer);
 
-document.querySelectorAll(".drawer-link")
-  .forEach(link => {
-    link.addEventListener("click", closeDrawer);
-  });
+document.querySelectorAll(".drawer-link").forEach(link => {
+  link.addEventListener("click", closeDrawer);
+});
 
 $("drawerCart")?.addEventListener("click", () => {
   closeDrawer();
-
   showElement("cartOverlay");
   showElement("cartPanel");
 });
@@ -2795,9 +2388,7 @@ $("drawerAdmin")?.addEventListener("click", () => {
   openAdminPanel();
 });
 
-/* --------------------------------------------------
-   DYNAMIC COLOR STYLES
--------------------------------------------------- */
+/* DYNAMIC COLOR STYLES */
 
 const colorStyles = document.createElement("style");
 
@@ -2919,45 +2510,24 @@ colorStyles.textContent = `
 
 document.head.appendChild(colorStyles);
 
-/* --------------------------------------------------
-   GLOBAL ERROR LOGGING
--------------------------------------------------- */
+/* GLOBAL ERROR LOGGING */
 
-window.addEventListener(
-  "unhandledrejection",
-  event => {
-    console.error(
-      "Unhandled rejection:",
-      event.reason
-    );
-  }
-);
+window.addEventListener("unhandledrejection", event => {
+  console.error("Unhandled rejection:", event.reason);
+});
 
-window.addEventListener(
-  "error",
-  event => {
-    console.error(
-      "Application error:",
-      event.error
-    );
-  }
-);
+window.addEventListener("error", event => {
+  console.error("Application error:", event.error);
+});
 
-/* --------------------------------------------------
-   INITIALIZATION
--------------------------------------------------- */
+/* INITIALIZATION */
 
 async function initializeApp() {
   try {
     loadCart();
-
     await loadProducts();
 
-    const {
-      data,
-      error
-    } = await db.auth.getSession();
-
+    const { data, error } = await db.auth.getSession();
     if (error) throw error;
 
     currentUser = data?.session?.user || null;
@@ -2980,29 +2550,19 @@ async function initializeApp() {
       $("uploadReceiptButton").disabled = true;
     }
 
-    document.querySelectorAll(".admin-section")
-      .forEach(section => {
-        section.style.display =
-          section.classList.contains("active")
-            ? "block"
-            : "none";
-      });
+    document.querySelectorAll(".admin-section").forEach(section => {
+      section.style.display =
+        section.classList.contains("active") ? "block" : "none";
+    });
 
     showStore();
-
     ensureColorEditor();
 
-    console.log(
-      "GILDA SHOP initialized successfully."
-    );
+    console.log("GILDA SHOP initialized successfully.");
 
   } catch (error) {
     console.error("Initialization:", error);
-
-    notify(
-      "بارگذاری فروشگاه با مشکل مواجه شد.",
-      "error"
-    );
+    notify("بارگذاری فروشگاه با مشکل مواجه شد.", "error");
   }
 }
 
