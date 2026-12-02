@@ -109,7 +109,6 @@
   </div>
 </footer>
 
-<!-- PRODUCT DETAIL -->
 <div class="modal-overlay" id="productModal">
   <div class="modal product-modal">
     <div class="panel-heading">
@@ -120,7 +119,6 @@
   </div>
 </div>
 
-<!-- CART -->
 <div class="overlay" id="cartOverlay"></div>
 <aside class="cart-panel" id="cartPanel">
   <div class="panel-heading">
@@ -139,7 +137,6 @@
   </div>
 </aside>
 
-<!-- CHECKOUT -->
 <div class="modal-overlay" id="checkoutModal">
   <div class="modal checkout-modal">
     <div class="panel-heading">
@@ -178,7 +175,6 @@
   </div>
 </div>
 
-<!-- PAYMENT -->
 <div class="modal-overlay" id="paymentModal">
   <div class="modal">
     <div class="panel-heading">
@@ -198,7 +194,6 @@
   </div>
 </div>
 
-<!-- ADMIN LOGIN -->
 <section class="admin-page" id="adminLogin">
   <div class="admin-login-card">
     <div class="logo">GILDA<span>SHOP</span></div>
@@ -220,7 +215,6 @@
   </div>
 </section>
 
-<!-- ADMIN DASHBOARD -->
 <section class="admin-page" id="adminDashboard">
   <div class="container admin-container">
     <div class="admin-header">
@@ -247,7 +241,6 @@
               <label for="productName">نام محصول</label>
               <input id="productName" required maxlength="150">
             </div>
-
             <div class="form-group">
               <label for="productCategory">دسته‌بندی</label>
               <select id="productCategory" required>
@@ -262,38 +255,25 @@
                 <option value="doros">دورس</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="productPrice">قیمت به تومان</label>
               <input id="productPrice" type="number" min="1" required>
             </div>
-
             <div class="form-group">
               <label for="productStock">موجودی</label>
               <input id="productStock" type="number" min="0" required>
             </div>
-
             <div class="form-group full-width">
               <label for="productDescription">توضیحات محصول</label>
               <textarea id="productDescription" rows="3" maxlength="2000"></textarea>
             </div>
-
             <div class="form-group full-width">
               <label for="productImage">تصویر محصول</label>
-              <input
-                id="productImage"
-                name="productImage"
-                type="file"
-                accept="image/*"
-              >
-              <small>
-                هر تصویر حداکثر ۵ مگابایت. در هر بار فقط یک عکس انتخاب کنید.
-                اگر عکسی انتخاب نکنی، تصاویر قبلی حفظ می‌شوند.
-              </small>
+              <input id="productImage" name="productImage" type="file" accept="image/*">
+              <small>در هر بار یک عکس انتخاب کنید. برای انتخاب از گالری، گزینه عکس‌ها یا گالری گوشی را انتخاب کنید. برای حفظ عکس قبلی، این قسمت را خالی بگذارید.</small>
               <div id="existingImages" class="existing-images"></div>
             </div>
           </div>
-
           <div class="form-actions">
             <button class="primary-button" type="submit">ذخیره محصول</button>
             <button class="secondary-button" id="cancelEdit" type="button">لغو ویرایش</button>
@@ -301,7 +281,6 @@
           <p id="productMessage" class="form-message"></p>
         </form>
       </div>
-
       <div class="admin-card">
         <h2>محصولات ثبت‌شده</h2>
         <div id="adminProductsList"></div>
@@ -351,6 +330,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=20261202-4"></script>
+<script src="app.js?v=20261202-5"></script>
 </body>
 </html>
