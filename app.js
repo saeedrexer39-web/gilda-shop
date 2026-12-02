@@ -426,8 +426,7 @@ async function deleteProduct(id){
   if(!confirm("آیا از حذف این محصول مطمئن هستید؟"))return;
   try{const {error}=await db.from("products").delete().eq("id",id);if(error)throw error;
     await Promise.all([loadAdminProducts(),loadProducts()]);notify("محصول حذف شد.");
-  }catch(e){console.error(e);notify("حذف محصول ناموفق بود.","error");}
-}
+notify(e.message || "حذف محصول ناموفق بود.","error");
 window.editProduct=editProduct;window.toggleProductStatus=toggleProductStatus;window.deleteProduct=deleteProduct;
 $("cancelEdit")?.addEventListener("click",()=>{
   $("productForm").reset();$("productId").value="";$("existingImages").innerHTML="";
