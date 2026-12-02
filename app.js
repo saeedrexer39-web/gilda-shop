@@ -230,16 +230,15 @@ async function productImages(product) {
     await Promise.all(paths.map(getProductImage))
   ).filter(Boolean);
 }
-
 /* ANDROID GALLERY FILE CACHE */
 
 window.gildaProductFiles = [];
 
 function getSelectedProductFiles(input) {
-  const nativeFiles = Array.from(input?.files || []);
+  const files = Array.from(input?.files || []);
 
-  if (nativeFiles.length) {
-    window.gildaProductFiles = nativeFiles;
+  if (files.length > 0) {
+    window.gildaProductFiles = files;
   }
 
   return window.gildaProductFiles || [];
@@ -252,24 +251,52 @@ function clearProductImageSelection() {
   const label = $("productImageName") || $("selectedImageName");
 
   if (input) input.value = "";
-
-  if (label) {
-    label.textContent = "هنوز تصویری انتخاب نشده است.";
-  }
+  if (label) label.textContent = "هنوز تصویری انتخاب نشده است.";
 }
 
 function handleProductImageSelection(input) {
   const files = Array.from(input?.files || []);
-  window.gildaProductFiles = files;
-window.handleProductImageSelection = handleProductImageSelection;
+
+  if (files.length > 0) {
+    window.gildaProductFiles = files;
+  }
+
+  const selected = getSelectedProductFiles(input);
   const label = $("productImageName") || $("selectedImageName");
 
-  if (!label) return;
-
-  label.textContent = files.length
-    ? files.map(file => file.name).join(" ، ")
-    : "هنوز تصویری انتخاب نشده است.";
+  if (label && selected.length) {
+    label.textContent = selected.map(file => file.name).join(" ، ");
+  }
 }
+
+window.handleProductImageSelection = handleProductImageSelection;
+
+function bindProductImageInput() {
+  const input = $("productImage");
+
+  if (!input || input.dataset.gildaBound === "1") return;
+
+  input.dataset.gildaBound = "1";
+
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files || []);
+
+    // رویداد خالی نباید انتخاب قبلی را پاک کند.
+    if (!files.length) return;
+
+    window.gildaProductFiles = files;
+
+    const label = $("productImageName") || $("selectedImageName");
+
+    if (label) {
+      label.textContent = files.map(file => file.name).join(" ، ");
+    }
+  });
+}
+
+bindProductImageInput();
+document.addEventListener("DOMContentLoaded", bindProductImageInput);
+
 
 /* RELIABLE ANDROID GALLERY FILE SELECTION */
 
