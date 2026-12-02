@@ -1127,3 +1127,21 @@ async function initializeApp() {
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializeApp);
 else initializeApp();
+(async function testAdminAuth() {
+  try {
+    const { data: { user }, error: userError } =
+      await db.auth.getUser();
+
+    const { data: isAdmin, error: adminError } =
+      await db.rpc("is_admin");
+
+    alert(
+      "شناسه کاربر: " + (user?.id || "وارد نشده") +
+      "\nمدیر: " + isAdmin +
+      "\nخطای کاربر: " + (userError?.message || "ندارد") +
+      "\nخطای مدیر: " + (adminError?.message || "ندارد")
+    );
+  } catch (e) {
+    alert("خطا: " + e.message);
+  }
+})();
