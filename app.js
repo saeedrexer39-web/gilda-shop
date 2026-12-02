@@ -271,19 +271,33 @@ function handleProductImageSelection(input) {
     : "هنوز تصویری انتخاب نشده است.";
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+/* RELIABLE ANDROID GALLERY FILE SELECTION */
+
+function bindProductImageInput() {
   const input = $("productImage");
-  if (!input) return;
+  if (!input || input.dataset.gildaBound === "1") return;
 
-  input.addEventListener("change", () => {
-    handleProductImageSelection(input);
-  });
+  input.dataset.gildaBound = "1";
 
-  input.addEventListener("input", () => {
-    handleProductImageSelection(input);
-  });
-});
+  const syncFiles = () => {
+    const files = Array.from(input.files || []);
+    window.gildaProductFiles = files;
 
+    const label = $("productImageName") || $("selectedImageName");
+
+    if (label) {
+      label.textContent = files.length
+        ? files.map(file => file.name).join(" ، ")
+        : "هنوز تصویری انتخاب نشده است.";
+    }
+  };
+
+  input.addEventListener("change", syncFiles);
+  input.addEventListener("input", syncFiles);
+}
+
+bindProductImageInput();
+document.addEventListener("DOMContentLoaded", bindProductImageInput);
 /* PRODUCT IMAGE UPLOAD */
 
 async function uploadProductImage(file) {
