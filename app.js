@@ -515,3 +515,775 @@ async function initializeApp(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initializeApp);
 else initializeApp();
+
+/* =========================================================
+   GILDA SHOP - PRODUCT COLOR VARIANTS
+   Admin color management + customer color selection
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  const colorMap = new Map();
+  let adminColorRows = [];
+
+  const colorStyles = document.createElement("style");
+  colorStyles.textContent = `
+    .gilda-colors-admin{margin:18px 0;padding:16px;background:#191919;border:1px solid #333;border-radius:12px}
+    .gilda-colors-admin h3{margin:0 0 12px;color:#fff}
+    .gilda-color-row{display:grid;grid-template-columns:minmax(90px,1fr) 55px 85px 65px;gap:8px;align-items:center;margin:9px 0}
+    .gilda-color-row input{width:100%;min-width:0;padding:10px;background:#101010;color:#fff;border:1px solid #444;border-radius:8px}
+    .gilda-color-row input[type=color]{height:40px;padding:3px}
+    .gilda-color-row button,.gilda-add-color{padding:9px;background:#292929;color:#fff;border:1px solid #555;border-radius:8px;cursor:pointer}
+    .gilda-add-color{background:#b91525;border-color:#b91525;margin-top:10px}
+    .gilda-color-note{font-size:12px;color:#aaa;line-height:1.8;margin-top:10px}
+    .gilda-detail-colors{margin:16px 0}
+    .gilda-detail-colors label{display:block;margin-bottom:8px;font-weight:bold}
+    .gilda-detail-colors select{width:100%;padding:12px;background:#171717;color:#fff;border:1px solid #444;border-radius:9px}
+    .gilda-color-stock{display:block;font-size:12px;color:#aaa;margin-top:7px}
+    .gilda-cart-color{display:block;color:#e32636;font-size:12px;margin-top:5px}
+    .gilda-color-dot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid #888;vertical-align:middle;margin-left:5px}
+    @media(max-width:480px){.gilda-color-row{grid-template-columns:minmax(70px,1fr) 42px 65px 55px;gap:5px}.gilda-color-row input{padding:8px;font-size:12px}}
+  `;
+  document.head.appendChild(colorStyles);
+
+  function getColors(productId) {
+    return colorMap.get(String(productId)) || [];
+  }
+
+  function getCartKey(item) {
+    return `${item.product_id}::${item.color_id || ""}`;
+  }
+
+  function findCartItem(key) {
+    return cart.find(item => getCartKey(item) === String(key));
+  }
+
+  function findVariant(productId, colorId) {
+    return getColors(productId).find(c => String(c.id) === String(colorId));
+  }
+
+  async function fetchProductColors() {
+    const { data, error } = await db
+      .from("product_colors")
+      .select("*")
+      .order("sort_order", { ascending: true });
+
+    if (error) {
+      console.error("Product colors:", error);
+      colorMap.clear();
+      return;
+    }
+
+    colorMap.clear();
+    (data || []).forEach(color => {
+      const key = String(color.product_id);
+      if (!colorMap.has(key)) colorMap.set(key, []);
+      colorMap.get(key).push(color);
+    });
+  }
+
+  // بارگذاری محصولات و رنگ‌ها
+  window.loadProducts = async function () {
+    const grid = $("productsGrid");
+    if (grid) grid.innerHTML = '<div class="loading-message">در حال دریافت محصولات...</div>';
+
+    const { data, error } = await db
+      .from("products")
+      .select("*")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error(error);
+      if (grid) grid.innerHTML = '<p class="empty-message">دریافت محصولات ناموفق بود.</p>';
+      return;
+    }
+
+    products = data || [];
+    await fetchProductColors();
+    updateCategoryCounts();
+    await renderProducts();
+    updateCart();
+  };
+
+  // کارت محصولات
+  window.renderProducts = async function () {
+    const grid = $("productsGrid");
+    if (!grid) return;
+
+    const list = filteredProducts();
+    if ($("resultCount")) {
+      $("resultCount").textContent = `${list.length.toLocaleString("fa-IR")} محصول`;
+    }
+
+    if (!list.length) {
+      grid.innerHTML = '<p class="empty-message">محصولی با این مشخصات پیدا نشد.</p>';
+      return;
+    }
+
+    grid.innerHTML = "";
+
+    for (const p of list) {
+      const urls = await productImages(p);
+      const variants = getColors(p.id);
+      const available = variants.length
+        ? variants.some(c => Number(c.stock) > 0)
+        : Number(p.stock) > 0;
+
+      const card = document.createElement("article");
+      card.className = "product-card";
+      card.dataset.productId = p.id;
+
+      card.innerHTML = `
+        <div class="product-image">
+          ${urls[0]
+            ? `<img src="${escapeHTML(urls[0])}" alt="${escapeHTML(p.name)}" loading="lazy">`
+            : '<div class="image-placeholder">GILDA SHOP</div>'}
+        </div>
+        <div class="product-info">
+          <h3>${escapeHTML(p.name)}</h3>
+          <p class="product-description">${escapeHTML(p.description || "")}</p>
+          <div class="product-price">${money(p.price_toman)}</div>
+          <span class="product-stock">
+            ${available ? "برای مشاهده رنگ‌ها وارد محصول شوید" : "ناموجود"}
+          </span>
+          <button class="add-to-cart" type="button" ${available ? "" : "disabled"}>
+            ${available ? "مشاهده محصول و انتخاب رنگ" : "ناموجود"}
+          </button>
+        </div>
+      `;
+
+      grid.appendChild(card);
+    }
+  };
+
+  // جزئیات محصول و انتخاب رنگ مشتری
+  window.openProductDetail = async function (id) {
+    const p = products.find(x => String(x.id) === String(id));
+    if (!p) return;
+
+    selectedDetailProduct = p;
+    detailImageIndex = 0;
+
+    const urls = await productImages(p);
+    const variants = getColors(p.id);
+    const hasVariants = variants.length > 0;
+    const available = hasVariants
+      ? variants.some(c => Number(c.stock) > 0)
+      : Number(p.stock) > 0;
+
+    const box = $("productDetailContent");
+    if (!box) return;
+
+    const colorHTML = hasVariants ? `
+      <div class="gilda-detail-colors">
+        <label for="detailColorSelect">انتخاب رنگ محصول</label>
+        <select id="detailColorSelect">
+          <option value="">رنگ موردنظر را انتخاب کنید</option>
+          ${variants.map(c => `
+            <option value="${escapeHTML(c.id)}"
+              ${Number(c.stock) <= 0 ? "disabled" : ""}>
+              ${escapeHTML(c.name)} ${Number(c.stock) <= 0 ? "(ناموجود)" : `(موجودی: ${Number(c.stock)})`}
+            </option>
+          `).join("")}
+        </select>
+        <span class="gilda-color-stock" id="detailColorStock">ابتدا رنگ محصول را انتخاب کنید.</span>
+      </div>
+    ` : "";
+
+    box.innerHTML = `
+      <div class="detail-layout">
+        <div>
+          ${urls[0]
+            ? `<img id="detailMainImage" class="detail-main-image" src="${escapeHTML(urls[0])}" alt="${escapeHTML(p.name)}">`
+            : '<div class="image-placeholder">GILDA SHOP</div>'}
+          <div class="detail-thumbnails" id="detailThumbnails">
+            ${urls.map((u, i) => `
+              <button type="button" data-image-index="${i}" class="${i === 0 ? "active" : ""}">
+                <img src="${escapeHTML(u)}" alt="تصویر ${i + 1}">
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="detail-info">
+          <span class="section-kicker">GILDA SHOP</span>
+          <h2>${escapeHTML(p.name)}</h2>
+          <div class="detail-price">${money(p.price_toman)}</div>
+          <div class="detail-stock">
+            ${available ? "موجود" : "در حال حاضر ناموجود"}
+          </div>
+          <p>${escapeHTML(p.description || "توضیحاتی برای این محصول ثبت نشده است.")}</p>
+          ${colorHTML}
+          <button class="primary-button" id="detailAddToCart" ${available ? "" : "disabled"}>
+            افزودن به سبد خرید
+          </button>
+        </div>
+      </div>
+    `;
+
+    showElement("productModal");
+
+    $("detailThumbnails")?.addEventListener("click", e => {
+      const b = e.target.closest("[data-image-index]");
+      if (!b) return;
+      const i = Number(b.dataset.imageIndex);
+      const main = $("detailMainImage");
+      if (main) main.src = urls[i];
+      $("detailThumbnails").querySelectorAll("button").forEach(x => {
+        x.classList.toggle("active", x === b);
+      });
+      detailImageIndex = i;
+    });
+
+    $("detailColorSelect")?.addEventListener("change", e => {
+      const color = findVariant(p.id, e.target.value);
+      const stock = $("detailColorStock");
+      if (stock) {
+        stock.textContent = color
+          ? `موجودی ${color.name}: ${Number(color.stock).toLocaleString("fa-IR")} عدد`
+          : "ابتدا رنگ محصول را انتخاب کنید.";
+      }
+      const button = $("detailAddToCart");
+      if (button) button.disabled = !color || Number(color.stock) <= 0;
+    });
+
+    $("detailAddToCart")?.addEventListener("click", () => {
+      let colorId = null;
+
+      if (hasVariants) {
+        colorId = $("detailColorSelect")?.value;
+        if (!colorId) return notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
+      }
+
+      const added = addToCart(p.id, colorId);
+      if (added) hideElement("productModal");
+    });
+  };
+
+  // افزودن محصول به سبد خرید با رنگ
+  window.addToCart = function (id, colorId = null) {
+    const p = products.find(x => String(x.id) === String(id));
+    if (!p) {
+      notify("محصول پیدا نشد.", "error");
+      return false;
+    }
+
+    const variants = getColors(p.id);
+    let color = null;
+
+    if (variants.length) {
+      if (!colorId) {
+        notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
+        return false;
+      }
+      color = findVariant(p.id, colorId);
+      if (!color || Number(color.stock) <= 0) {
+        notify("این رنگ موجود نیست.", "error");
+        return false;
+      }
+    } else if (Number(p.stock) <= 0) {
+      notify("این محصول موجود نیست.", "error");
+      return false;
+    }
+
+    const key = `${p.id}::${color?.id || ""}`;
+    const item = findCartItem(key);
+    const stock = color ? Number(color.stock) : Number(p.stock);
+
+    if (item) {
+      if (Number(item.quantity) >= stock) {
+        notify("بیشتر از موجودی این رنگ نمی‌توانید انتخاب کنید.", "error");
+        return false;
+      }
+      item.quantity++;
+    } else {
+      cart.push({
+        product_id: p.id,
+        quantity: 1,
+        color_id: color?.id || null,
+        color_name: color?.name || null,
+        color_hex: color?.hex_color || null
+      });
+    }
+
+    saveCart();
+    updateCart();
+    notify("محصول به سبد خرید اضافه شد.");
+    return true;
+  };
+
+  window.changeCartQuantity = function (key, change) {
+    const item = findCartItem(key);
+    if (!item) return;
+
+    const p = products.find(x => String(x.id) === String(item.product_id));
+    if (!p) return;
+
+    const color = item.color_id
+      ? findVariant(item.product_id, item.color_id)
+      : null;
+
+    const stock = color ? Number(color.stock) : Number(p.stock);
+    const next = Number(item.quantity) + Number(change);
+
+    if (next <= 0) {
+      cart = cart.filter(x => getCartKey(x) !== getCartKey(item));
+    } else if (next <= stock) {
+      item.quantity = next;
+    } else {
+      notify("موجودی این رنگ کافی نیست.", "error");
+    }
+
+    saveCart();
+    updateCart();
+  };
+
+  window.removeFromCart = function (key) {
+    cart = cart.filter(x => getCartKey(x) !== String(key));
+    saveCart();
+    updateCart();
+  };
+
+  window.getCartTotal = function () {
+    return cart.reduce((sum, item) => {
+      const p = products.find(x => String(x.id) === String(item.product_id));
+      return sum + (p ? Number(p.price_toman) * Number(item.quantity) : 0);
+    }, 0);
+  };
+
+  // نمایش سبد خرید با تفکیک رنگ‌ها
+  window.updateCart = function () {
+    if (products.length) {
+      cart = cart.filter(i => products.some(p => String(p.id) === String(i.product_id)));
+      saveCart();
+    }
+
+    const count = cart.reduce((s, i) => s + Number(i.quantity), 0);
+    if ($("cartCount")) $("cartCount").textContent = count.toLocaleString("fa-IR");
+    if ($("cartTotal")) $("cartTotal").textContent = money(getCartTotal());
+    if ($("checkoutTotal")) $("checkoutTotal").textContent = money(getCartTotal());
+
+    const box = $("cartItems");
+    if (!box) return;
+
+    if (!cart.length) {
+      box.innerHTML = '<p class="empty-message">سبد خرید شما خالی است.</p>';
+      return;
+    }
+
+    box.innerHTML = cart.map(item => {
+      const p = products.find(x => String(x.id) === String(item.product_id));
+      if (!p) return "";
+
+      const key = getCartKey(item);
+      const color = item.color_id
+        ? findVariant(item.product_id, item.color_id)
+        : null;
+      const colorName = color?.name || item.color_name;
+      const colorHex = color?.hex_color || item.color_hex;
+
+      return `
+        <div class="cart-item">
+          <div class="cart-item-info">
+            <strong>${escapeHTML(p.name)}</strong>
+            ${colorName ? `
+              <span class="gilda-cart-color">
+                ${colorHex ? `<i class="gilda-color-dot" style="background:${escapeHTML(colorHex)}"></i>` : ""}
+                رنگ: ${escapeHTML(colorName)}
+              </span>
+            ` : ""}
+            <span>${money(p.price_toman)}</span>
+          </div>
+          <div class="cart-item-actions">
+            <button data-cart-change="-1" data-product-id="${escapeHTML(key)}">−</button>
+            <span>${Number(item.quantity).toLocaleString("fa-IR")}</span>
+            <button data-cart-change="1" data-product-id="${escapeHTML(key)}">+</button>
+            <button data-cart-remove="${escapeHTML(key)}">حذف</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  };
+
+  // اتصال رنگ انتخاب‌شده به RPC ثبت سفارش
+  const originalRpc = db.rpc.bind(db);
+
+  db.rpc = function (functionName, args) {
+    if (functionName === "create_order_with_receipt_token" && Array.isArray(args?.p_items)) {
+      const enrichedItems = args.p_items.map((item, index) => {
+        const cartItem = cart[index];
+        return {
+          ...item,
+          ...(cartItem?.color_id ? { color_id: cartItem.color_id } : {})
+        };
+      });
+
+      args = { ...args, p_items: enrichedItems };
+    }
+
+    return originalRpc(functionName, args);
+  };
+
+  // ساخت رابط مدیریت رنگ‌ها
+  function ensureColorEditor() {
+    const form = $("productForm");
+    if (!form || $("gildaColorEditor")) return;
+
+    const editor = document.createElement("div");
+    editor.id = "gildaColorEditor";
+    editor.className = "gilda-colors-admin";
+    editor.innerHTML = `
+      <h3>مدیریت رنگ‌بندی محصول</h3>
+      <div id="gildaColorRows"></div>
+      <button type="button" class="gilda-add-color" id="gildaAddColor">
+        + افزودن رنگ جدید
+      </button>
+      <p class="gilda-color-note">
+        برای هر رنگ، نام، کد رنگ و موجودی همان رنگ را وارد کنید.
+        موجودی کل محصول به‌صورت خودکار از مجموع موجودی رنگ‌ها محاسبه می‌شود.
+        رنگ‌هایی که قبلاً در سفارش استفاده شده‌اند قابل حذف نیستند؛ برای غیرفعال‌کردن آن‌ها موجودی را صفر کنید.
+      </p>
+    `;
+
+    const description = $("productDescription");
+    if (description?.parentElement) {
+      description.parentElement.insertAdjacentElement("afterend", editor);
+    } else {
+      form.appendChild(editor);
+    }
+
+    $("gildaAddColor").addEventListener("click", () => {
+      addAdminColorRow();
+    });
+
+    renderAdminColorRows();
+  }
+
+  function addAdminColorRow(color = {}) {
+    adminColorRows.push({
+      id: color.id || null,
+      name: color.name || "",
+      hex_color: color.hex_color || "#000000",
+      stock: Number(color.stock || 0)
+    });
+    renderAdminColorRows();
+  }
+
+  function renderAdminColorRows() {
+    const box = $("gildaColorRows");
+    if (!box) return;
+
+    box.innerHTML = adminColorRows.map((c, index) => `
+      <div class="gilda-color-row" data-color-index="${index}">
+        <input type="text" data-color-name="${index}"
+          value="${escapeHTML(c.name)}" placeholder="نام رنگ">
+        <input type="color" data-color-hex="${index}"
+          value="${/^#[0-9a-fA-F]{6}$/.test(c.hex_color) ? c.hex_color : "#000000"}"
+          aria-label="کد رنگ">
+        <input type="number" min="0" step="1" data-color-stock="${index}"
+          value="${Number(c.stock)}" placeholder="موجودی">
+        <button type="button" data-color-remove="${index}">
+          ${c.id ? "صفرکردن" : "حذف"}
+        </button>
+      </div>
+    `).join("");
+
+    box.querySelectorAll("[data-color-name]").forEach(input => {
+      input.addEventListener("input", () => {
+        adminColorRows[Number(input.dataset.colorName)].name = input.value;
+      });
+    });
+
+    box.querySelectorAll("[data-color-hex]").forEach(input => {
+      input.addEventListener("input", () => {
+        adminColorRows[Number(input.dataset.colorHex)].hex_color = input.value;
+      });
+    });
+
+    box.querySelectorAll("[data-color-stock]").forEach(input => {
+      input.addEventListener("input", () => {
+        adminColorRows[Number(input.dataset.colorStock)].stock = Number(input.value);
+      });
+    });
+
+    box.querySelectorAll("[data-color-remove]").forEach(button => {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.colorRemove);
+        if (adminColorRows[index]?.id) {
+          adminColorRows[index].stock = 0;
+        } else {
+          adminColorRows.splice(index, 1);
+        }
+        renderAdminColorRows();
+      });
+    });
+  }
+
+  async function saveAdminColors(productId) {
+    const rows = adminColorRows
+      .map(c => ({
+        ...c,
+        name: String(c.name || "").trim(),
+        stock: Number(c.stock)
+      }))
+      .filter(c => c.name);
+
+    const names = rows.map(c => c.name.toLocaleLowerCase("fa"));
+    if (new Set(names).size !== names.length) {
+      throw new Error("نام رنگ‌ها نباید تکراری باشد.");
+    }
+
+    for (const c of rows) {
+      if (!Number.isInteger(c.stock) || c.stock < 0) {
+        throw new Error("موجودی هر رنگ باید عدد صحیح و صفر یا بیشتر باشد.");
+      }
+      if (!/^#[0-9a-fA-F]{6}$/.test(c.hex_color)) {
+        throw new Error(`کد رنگ «${c.name}» معتبر نیست.`);
+      }
+    }
+
+    if (!rows.length) return null;
+
+    const payload = rows.map((c, index) => ({
+      ...(c.id ? { id: c.id } : {}),
+      product_id: productId,
+      name: c.name,
+      hex_color: c.hex_color,
+      stock: c.stock,
+      sort_order: index
+    }));
+
+    const { error } = await db
+      .from("product_colors")
+      .upsert(payload, { onConflict: "id" });
+
+    if (error) throw error;
+
+    return rows.reduce((sum, c) => sum + c.stock, 0);
+  }
+
+  // ذخیره محصول و رنگ‌ها؛ جایگزین ثبت قبلی فرم
+  ensureColorEditor();
+
+  $("productForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const form = $("productForm");
+    const btn = form.querySelector('button[type="submit"]');
+
+    const id = $("productId").value;
+    const name = $("productName").value.trim();
+    const category = $("productCategory").value;
+    const price = Number($("productPrice").value);
+    const manualStock = Number($("productStock").value);
+    const description = $("productDescription").value.trim();
+    const files = Array.from($("productImage").files || []);
+
+    if (!name || !category || !Number.isFinite(price) || price <= 0 ||
+        !Number.isInteger(manualStock) || manualStock < 0) {
+      return setMessage("productMessage", "اطلاعات محصول را به‌درستی وارد کنید.", true);
+    }
+
+    const namedColors = adminColorRows.filter(c => String(c.name || "").trim());
+    const hasColors = namedColors.length > 0;
+
+    for (const c of namedColors) {
+      if (!Number.isInteger(Number(c.stock)) || Number(c.stock) < 0) {
+        return setMessage("productMessage", "موجودی رنگ باید عدد صحیح و صفر یا بیشتر باشد.", true);
+      }
+    }
+
+    if (files.length > 10) {
+      return setMessage("productMessage", "حداکثر ۱۰ تصویر برای هر محصول انتخاب کنید.", true);
+    }
+
+    setLoading(btn, true, "در حال ذخیره محصول و رنگ‌ها...");
+
+    try {
+      const productData = {
+        name,
+        category,
+        price_toman: price,
+        stock: hasColors
+          ? namedColors.reduce((sum, c) => sum + Number(c.stock), 0)
+          : manualStock,
+        description
+      };
+
+      if (files.length) {
+        const uploaded = [];
+        for (const file of files) uploaded.push(await uploadProductImage(file));
+        productData.image_urls = uploaded;
+        productData.image_url = uploaded[0] || null;
+      }
+
+      let productId = id;
+
+      if (id) {
+        const { error } = await db.from("products")
+          .update(productData).eq("id", id);
+        if (error) throw error;
+      } else {
+        productData.is_active = true;
+        const { data, error } = await db.from("products")
+          .insert(productData).select("id").single();
+        if (error) throw error;
+        productId = data.id;
+      }
+
+      if (hasColors) {
+        await saveAdminColors(productId);
+      }
+
+      form.reset();
+      $("productId").value = "";
+      $("existingImages").innerHTML = "";
+      $("cancelEdit").style.display = "none";
+      adminColorRows = [];
+      renderAdminColorRows();
+
+      setMessage("productMessage", "محصول و رنگ‌بندی با موفقیت ذخیره شدند.");
+      notify("محصول و رنگ‌بندی ذخیره شدند.");
+
+      await Promise.all([
+        loadAdminProducts(),
+        loadProducts()
+      ]);
+    } catch (err) {
+      console.error("Save product/colors:", err);
+      setMessage("productMessage", err.message || "ذخیره محصول ناموفق بود.", true);
+    } finally {
+      setLoading(btn, false);
+    }
+  }, true);
+
+  // ویرایش محصول و دریافت رنگ‌های قبلی
+  window.editProduct = async function (id) {
+    try {
+      ensureColorEditor();
+
+      const { data, error } = await db
+        .from("products").select("*").eq("id", id).single();
+
+      if (error) throw error;
+
+      $("productId").value = data.id;
+      $("productName").value = data.name || "";
+      $("productCategory").value = data.category || "";
+      $("productPrice").value = data.price_toman ?? "";
+      $("productStock").value = data.stock ?? 0;
+      $("productDescription").value = data.description || "";
+      $("productImage").value = "";
+
+      const urls = await productImages(data);
+      $("existingImages").innerHTML = urls
+        .map(u => `<img src="${escapeHTML(u)}" alt="تصویر فعلی">`).join("");
+
+      const { data: colors, error: colorError } = await db
+        .from("product_colors")
+        .select("*")
+        .eq("product_id", id)
+        .order("sort_order", { ascending: true });
+
+      if (colorError) throw colorError;
+
+      adminColorRows = (colors || []).map(c => ({
+        id: c.id,
+        name: c.name,
+        hex_color: c.hex_color || "#000000",
+        stock: Number(c.stock)
+      }));
+
+      renderAdminColorRows();
+      $("cancelEdit").style.display = "inline-block";
+      $("productForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      console.error(err);
+      notify(err.message || "دریافت اطلاعات محصول ناموفق بود.", "error");
+    }
+  };
+
+  // پاک‌کردن فرم و رنگ‌ها هنگام لغو ویرایش
+  $("cancelEdit")?.addEventListener("click", () => {
+    adminColorRows = [];
+    renderAdminColorRows();
+  });
+
+  // نمایش رنگ سفارش در پنل مدیریت
+  window.loadAdminOrders = async function () {
+    const box = $("adminOrdersList");
+    if (!box) return;
+    box.innerHTML = "در حال دریافت سفارش‌ها...";
+
+    try {
+      const { data, error } = await db
+        .from("orders")
+        .select(`*,order_items(id,product_name,unit_price_toman,quantity,color_name,color_hex)`)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      if (!data?.length) {
+        box.innerHTML = "هنوز سفارشی ثبت نشده است.";
+        return;
+      }
+
+      const labels = {
+        pending: "در انتظار پرداخت",
+        awaiting_payment_review: "در انتظار بررسی رسید",
+        payment_rejected: "رسید رد شده",
+        confirmed: "تأیید شده",
+        shipped: "ارسال شده",
+        delivered: "تحویل داده شده",
+        cancelled: "لغو شده"
+      };
+
+      box.innerHTML = data.map(o => {
+        const items = (o.order_items || []).map(i => `
+          <li>
+            ${escapeHTML(i.product_name)} × ${Number(i.quantity)}
+            ${i.color_name ? `
+              — رنگ:
+              ${i.color_hex ? `<i class="gilda-color-dot" style="background:${escapeHTML(i.color_hex)}"></i>` : ""}
+              ${escapeHTML(i.color_name)}
+            ` : ""}
+            — ${money(i.unit_price_toman)}
+          </li>
+        `).join("");
+
+        return `
+          <div class="admin-order-item">
+            <h3>سفارش ${escapeHTML(o.id)}</h3>
+            <p>نام مشتری: ${escapeHTML(o.customer_name || "")}</p>
+            <p>شماره تماس: ${escapeHTML(o.phone || "")}</p>
+            <p>شهر: ${escapeHTML(o.city || "")}</p>
+            <p>آدرس: ${escapeHTML(o.address || "")}</p>
+            <p>کد پستی: ${escapeHTML(o.postal_code || "")}</p>
+            <p>مبلغ: ${money(o.total_toman)}</p>
+            <p>وضعیت: ${escapeHTML(labels[o.status] || o.status)}</p>
+            <ul>${items}</ul>
+            ${o.receipt_path && !o.receipt_path.startsWith("uploading:")
+              ? `<button onclick="viewReceipt('${escapeHTML(o.id)}')">مشاهده رسید</button>`
+              : ""}
+            <label for="status-${escapeHTML(o.id)}">تغییر وضعیت سفارش</label>
+            <select id="status-${escapeHTML(o.id)}"
+              onchange="updateOrderStatus('${escapeHTML(o.id)}',this.value)">
+              ${Object.entries(labels).map(([v, l]) => `
+                <option value="${v}" ${o.status === v ? "selected" : ""}>${l}</option>
+              `).join("")}
+            </select>
+          </div>
+        `;
+      }).join("");
+    } catch (err) {
+      console.error(err);
+      box.innerHTML = "خطا در دریافت سفارش‌ها.";
+    }
+  };
+
+  // راه‌اندازی رابط رنگ‌ها بعد از بارگذاری
+  ensureColorEditor();
+
+  console.log("GILDA SHOP color variants loaded.");
+})();
