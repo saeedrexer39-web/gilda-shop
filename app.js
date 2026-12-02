@@ -261,7 +261,7 @@ function clearProductImageSelection() {
 function handleProductImageSelection(input) {
   const files = Array.from(input?.files || []);
   window.gildaProductFiles = files;
-
+window.handleProductImageSelection = handleProductImageSelection;
   const label = $("productImageName") || $("selectedImageName");
 
   if (!label) return;
