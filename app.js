@@ -230,7 +230,8 @@ async function productImages(product) {
     await Promise.all(paths.map(getProductImage))
   ).filter(Boolean);
 }
-/* ANDROID GALLERY FILE CACHE */
+
+/* ANDROID GALLERY FILE CACHE - FIXED */
 
 window.gildaProductFiles = [];
 
@@ -257,15 +258,14 @@ function clearProductImageSelection() {
 function handleProductImageSelection(input) {
   const files = Array.from(input?.files || []);
 
-  if (files.length > 0) {
-    window.gildaProductFiles = files;
-  }
+  if (!files.length) return;
 
-  const selected = getSelectedProductFiles(input);
+  window.gildaProductFiles = files;
+
   const label = $("productImageName") || $("selectedImageName");
 
-  if (label && selected.length) {
-    label.textContent = selected.map(file => file.name).join(" ، ");
+  if (label) {
+    label.textContent = files.map(file => file.name).join(" ، ");
   }
 }
 
@@ -281,7 +281,6 @@ function bindProductImageInput() {
   input.addEventListener("change", () => {
     const files = Array.from(input.files || []);
 
-    // رویداد خالی نباید انتخاب قبلی را پاک کند.
     if (!files.length) return;
 
     window.gildaProductFiles = files;
@@ -297,34 +296,6 @@ function bindProductImageInput() {
 bindProductImageInput();
 document.addEventListener("DOMContentLoaded", bindProductImageInput);
 
-
-/* RELIABLE ANDROID GALLERY FILE SELECTION */
-
-function bindProductImageInput() {
-  const input = $("productImage");
-  if (!input || input.dataset.gildaBound === "1") return;
-
-  input.dataset.gildaBound = "1";
-
-  const syncFiles = () => {
-    const files = Array.from(input.files || []);
-    window.gildaProductFiles = files;
-
-    const label = $("productImageName") || $("selectedImageName");
-
-    if (label) {
-      label.textContent = files.length
-        ? files.map(file => file.name).join(" ، ")
-        : "هنوز تصویری انتخاب نشده است.";
-    }
-  };
-
-  input.addEventListener("change", syncFiles);
-  input.addEventListener("input", syncFiles);
-}
-
-bindProductImageInput();
-document.addEventListener("DOMContentLoaded", bindProductImageInput);
 /* PRODUCT IMAGE UPLOAD */
 
 async function uploadProductImage(file) {
@@ -411,9 +382,7 @@ async function fetchProductColors() {
 
     colorMap.get(key).push(color);
   });
-}
-
-/* PRODUCT LIST */
+}/* PRODUCT LIST */
 
 function updateCategoryCounts() {
   const categories = [
@@ -562,6 +531,7 @@ async function renderProducts() {
 
 window.loadProducts = loadProducts;
 window.renderProducts = renderProducts;
+
 /* CATEGORY AND SEARCH EVENTS */
 
 document.querySelectorAll(".category-button")
@@ -828,9 +798,7 @@ function addToCart(id, colorId = null) {
   notify("محصول به سبد خرید اضافه شد.");
 
   return true;
-}
-
-function changeCartQuantity(key, change) {
+}function changeCartQuantity(key, change) {
   const item = findCartItem(key);
   if (!item) return;
 
@@ -1317,7 +1285,9 @@ $("uploadReceiptButton")?.addEventListener("click", async () => {
     isUploadingReceipt = false;
     setLoading(button, false);
   }
-});/* ADMIN AUTHENTICATION */
+});
+
+/* ADMIN AUTHENTICATION */
 
 async function verifyAdminAccess() {
   const { data, error } = await db.rpc("is_admin");
@@ -1466,9 +1436,7 @@ document.querySelectorAll(".admin-tab").forEach(tab => {
     if (target === "ordersAdmin") await loadAdminOrders();
     if (target === "settingsAdmin") await loadAdminSettings();
   });
-});
-
-/* ADMIN PRODUCTS LIST */
+});/* ADMIN PRODUCTS LIST */
 
 async function loadAdminProducts() {
   const box = $("adminProductsList");
@@ -1814,9 +1782,7 @@ $("settingsForm")?.addEventListener("submit", async event => {
   } finally {
     setLoading(button, false);
   }
-});
-
-/* PRODUCT COLOR EDITOR */
+});/* PRODUCT COLOR EDITOR */
 
 function ensureColorEditor() {
   const form = $("productForm");
@@ -1989,7 +1955,7 @@ async function saveAdminColors(productId) {
 
 ensureColorEditor();
 
-/* SAVE PRODUCT - ANDROID GALLERY FIX */
+/* SAVE PRODUCT - MULTI IMAGE APPEND */
 
 $("productForm")?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -2022,14 +1988,6 @@ $("productForm")?.addEventListener("submit", async event => {
     );
   }
 
-  if (files.length > 10) {
-    return setMessage(
-      "productMessage",
-      "حداکثر ۱۰ تصویر برای هر محصول انتخاب کنید.",
-      true
-    );
-  }
-
   const namedColors = adminColorRows.filter(
     color => String(color.name || "").trim()
   );
@@ -2047,9 +2005,43 @@ $("productForm")?.addEventListener("submit", async event => {
     }
   }
 
-  setLoading(button, true, "در حال ذخیره محصول و رنگ‌ها...");
+  setLoading(button, true, "در حال ذخیره محصول و تصاویر...");
 
   try {
+    let existingPaths = [];
+
+    // دریافت تصاویر قبلی در حالت ویرایش
+    if (existingId) {
+      const { data: currentProduct, error } = await db
+        .from("products")
+        .select("image_urls,image_url")
+        .eq("id", existingId)
+        .single();
+
+      if (error) throw error;
+
+      existingPaths = Array.isArray(currentProduct.image_urls)
+        ? currentProduct.image_urls.filter(Boolean)
+        : [];
+
+      if (
+        currentProduct.image_url &&
+        !existingPaths.includes(currentProduct.image_url)
+      ) {
+        existingPaths.unshift(currentProduct.image_url);
+      }
+
+      existingPaths = [...new Set(existingPaths)];
+    }
+
+    if (existingPaths.length + files.length > 10) {
+      throw new Error(
+        `این محصول ${existingPaths.length} عکس دارد. حداکثر ${
+          10 - existingPaths.length
+        } عکس جدید می‌توانید اضافه کنید.`
+      );
+    }
+
     const productData = {
       name,
       category,
@@ -2063,6 +2055,7 @@ $("productForm")?.addEventListener("submit", async event => {
       description
     };
 
+    // افزودن عکس‌های تازه به انتهای تصاویر قبلی
     if (files.length) {
       const uploaded = [];
 
@@ -2070,8 +2063,12 @@ $("productForm")?.addEventListener("submit", async event => {
         uploaded.push(await uploadProductImage(file));
       }
 
-      productData.image_urls = uploaded;
-      productData.image_url = uploaded[0] || null;
+      const allImages = [
+        ...new Set([...existingPaths, ...uploaded])
+      ].slice(0, 10);
+
+      productData.image_urls = allImages;
+      productData.image_url = allImages[0] || null;
     }
 
     let productId = existingId;
@@ -2127,10 +2124,10 @@ $("productForm")?.addEventListener("submit", async event => {
 
     setMessage(
       "productMessage",
-      "محصول و رنگ‌بندی با موفقیت ذخیره شدند."
+      "محصول و تصاویر با موفقیت ذخیره شدند."
     );
 
-    notify("محصول و رنگ‌بندی ذخیره شدند.");
+    notify("محصول و تصاویر ذخیره شدند.");
 
     await Promise.all([
       loadAdminProducts(),
@@ -2149,9 +2146,7 @@ $("productForm")?.addEventListener("submit", async event => {
   } finally {
     setLoading(button, false);
   }
-}, true);
-
-/* EDIT PRODUCT */
+}, true);/* EDIT PRODUCT */
 
 async function editProduct(id) {
   try {
@@ -2326,7 +2321,7 @@ async function deleteProduct(id) {
 
       if (!data) {
         throw new Error(
-          "محصول غیرفعال نشد؛ دسترسی دیتابیس را بررسی کنید."
+          "محصول غیرفعال نشد؛ دسترسی مدیریت را بررسی کنید."
         );
       }
 
