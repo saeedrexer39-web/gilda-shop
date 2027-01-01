@@ -296,7 +296,9 @@ function bindProductImageInput() {
 bindProductImageInput();
 document.addEventListener("DOMContentLoaded", bindProductImageInput);
 
-/* PRODUCT IMAGE UPLOAD */async function uploadProductImage(file) {
+/* PRODUCT IMAGE UPLOAD */
+
+async function uploadProductImage(file) {
   if (!file) return null;
 
   const fileName = String(file.name || "").toLowerCase();
@@ -594,7 +596,310 @@ async function openProductDetail(id) {
               }
             </option>
           `).join("")}
-        </select>    const key = getCartKey(item);
+        </select>
+
+        <span class="gilda-color-stock" id="detailColorStock">
+          ابتدا رنگ محصول را انتخاب کنید.
+        </span>
+      </div>
+    `
+    : "";
+
+  box.innerHTML = `
+    <div class="detail-layout">
+      <div>
+        ${
+          urls[0]
+            ? `<img id="detailMainImage"
+                class="detail-main-image"
+                src="${escapeHTML(urls[0])}"
+                alt="${escapeHTML(product.name)}">`
+            : '<div class="image-placeholder">GILDA SHOP</div>'
+        }
+
+        <div class="detail-thumbnails" id="detailThumbnails">
+          ${urls.map((url, index) => `
+            <button type="button"
+              data-image-index="${index}"
+              class="${index === 0 ? "active" : ""}">
+              <img src="${escapeHTML(url)}"
+                alt="تصویر ${index + 1}">
+            </button>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="detail-info">
+        <span class="section-kicker">GILDA SHOP</span>
+        <h2>${escapeHTML(product.name)}</h2>
+
+        <div class="detail-price">
+          ${money(product.price_toman)}
+        </div>
+
+        <div class="detail-stock">
+          ${available ? "موجود" : "در حال حاضر ناموجود"}
+        </div>
+
+        <p>
+          ${escapeHTML(
+            product.description ||
+            "توضیحاتی برای این محصول ثبت نشده است."
+          )}
+        </p>
+
+        ${colorHTML}
+
+        <button class="primary-button"
+          id="detailAddToCart"
+          ${available && !hasVariants ? "" : "disabled"}>
+          افزودن به سبد خرید
+        </button>
+      </div>
+    </div>
+  `;
+
+  showElement("productModal");
+
+  $("detailThumbnails")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-image-index]");
+    if (!button) return;
+
+    const index = Number(button.dataset.imageIndex);
+
+    if ($("detailMainImage")) {
+      $("detailMainImage").src = urls[index];
+    }
+
+    $("detailThumbnails")
+      .querySelectorAll("button")
+      .forEach(item => {
+        item.classList.toggle("active", item === button);
+      });
+
+    detailImageIndex = index;
+  });
+
+  $("detailColorSelect")?.addEventListener("change", event => {
+    const color = findVariant(product.id, event.target.value);
+    const stock = $("detailColorStock");
+
+    if (stock) {
+      stock.textContent = color
+        ? `موجودی ${color.name}: ${
+            Number(color.stock).toLocaleString("fa-IR")
+          } عدد`
+        : "ابتدا رنگ محصول را انتخاب کنید.";
+    }
+
+    const addButton = $("detailAddToCart");
+
+    if (addButton) {
+      addButton.disabled =
+        !color || Number(color.stock) <= 0;
+    }
+  });
+
+  $("detailAddToCart")?.addEventListener("click", () => {
+    const colorId = hasVariants
+      ? $("detailColorSelect")?.value
+      : null;
+
+    if (hasVariants && !colorId) {
+      return notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
+    }
+
+    if (addToCart(product.id, colorId)) {
+      hideElement("productModal");
+    }
+  });
+}
+
+window.openProductDetail = openProductDetail;
+
+$("productsGrid")?.addEventListener("click", event => {
+  if (event.target.closest("[data-add-product]")) return;
+
+  const card = event.target.closest("[data-product-id]");
+  if (card) openProductDetail(card.dataset.productId);
+});
+
+$("closeProduct")?.addEventListener("click", () => {
+  hideElement("productModal");
+});
+
+$("productModal")?.addEventListener("click", event => {
+  if (event.target === $("productModal")) {
+    hideElement("productModal");
+  }
+});
+
+/* CART OPERATIONS */
+
+function addToCart(id, colorId = null) {
+  const product = products.find(
+    item => String(item.id) === String(id)
+  );
+
+  if (!product) {
+    notify("محصول پیدا نشد.", "error");
+    return false;
+  }
+
+  const variants = getColors(product.id);
+  let color = null;
+
+  if (variants.length) {
+    if (!colorId) {
+      notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
+      return false;
+    }
+
+    color = findVariant(product.id, colorId);
+
+    if (!color || Number(color.stock) <= 0) {
+      notify("این رنگ موجود نیست.", "error");
+      return false;
+    }
+  } else if (Number(product.stock) <= 0) {
+    notify("این محصول موجود نیست.", "error");
+    return false;
+  }
+
+  const key = `${product.id}::${color?.id || ""}`;
+  const existing = findCartItem(key);
+
+  const stock = color
+    ? Number(color.stock)
+    : Number(product.stock);
+
+  if (existing) {
+    if (Number(existing.quantity) >= stock) {
+      notify(
+        "بیشتر از موجودی این رنگ نمی‌توانید انتخاب کنید.",
+        "error"
+      );
+      return false;
+    }
+
+    existing.quantity++;
+  } else {
+    cart.push({
+      product_id: product.id,
+      quantity: 1,
+      color_id: color?.id || null,
+      color_name: color?.name || null,
+      color_hex: color?.hex_color || null
+    });
+  }
+
+  saveCart();
+  updateCart();
+  notify("محصول به سبد خرید اضافه شد.");
+
+  return true;
+}function changeCartQuantity(key, change) {
+  const item = findCartItem(key);
+  if (!item) return;
+
+  const product = products.find(
+    p => String(p.id) === String(item.product_id)
+  );
+
+  if (!product) return;
+
+  const color = item.color_id
+    ? findVariant(item.product_id, item.color_id)
+    : null;
+
+  const stock = color
+    ? Number(color.stock)
+    : Number(product.stock);
+
+  const next = Number(item.quantity) + Number(change);
+
+  if (next <= 0) {
+    cart = cart.filter(
+      cartItem => getCartKey(cartItem) !== getCartKey(item)
+    );
+  } else if (next <= stock) {
+    item.quantity = next;
+  } else {
+    notify("موجودی این رنگ کافی نیست.", "error");
+  }
+
+  saveCart();
+  updateCart();
+}
+
+function removeFromCart(key) {
+  cart = cart.filter(
+    item => getCartKey(item) !== String(key)
+  );
+
+  saveCart();
+  updateCart();
+}
+
+function getCartTotal() {
+  return cart.reduce((sum, item) => {
+    const product = products.find(
+      p => String(p.id) === String(item.product_id)
+    );
+
+    return sum + (
+      product
+        ? Number(product.price_toman) * Number(item.quantity)
+        : 0
+    );
+  }, 0);
+}
+
+function updateCart() {
+  if (products.length) {
+    cart = cart.filter(item =>
+      products.some(
+        product => String(product.id) === String(item.product_id)
+      )
+    );
+
+    saveCart();
+  }
+
+  const count = cart.reduce(
+    (sum, item) => sum + Number(item.quantity),
+    0
+  );
+
+  if ($("cartCount")) {
+    $("cartCount").textContent = count.toLocaleString("fa-IR");
+  }
+
+  if ($("cartTotal")) {
+    $("cartTotal").textContent = money(getCartTotal());
+  }
+
+  if ($("checkoutTotal")) {
+    $("checkoutTotal").textContent = money(getCartTotal());
+  }
+
+  const box = $("cartItems");
+  if (!box) return;
+
+  if (!cart.length) {
+    box.innerHTML =
+      '<p class="empty-message">سبد خرید شما خالی است.</p>';
+    return;
+  }
+
+  box.innerHTML = cart.map(item => {
+    const product = products.find(
+      p => String(p.id) === String(item.product_id)
+    );
+
+    if (!product) return "";
+
+    const key = getCartKey(item);
 
     const color = item.color_id
       ? findVariant(item.product_id, item.color_id)
@@ -692,8 +997,7 @@ $("checkoutButton")?.addEventListener("click", () => {
     $("checkoutTotal").textContent = money(getCartTotal());
   }
 
-  showElement("checkoutModal");
-});
+  showElement("checkoutModal");});
 
 $("closeCheckout")?.addEventListener("click", () => {
   hideElement("checkoutModal");
@@ -844,55 +1148,6 @@ $("checkoutForm")?.addEventListener("submit", async event => {
 });
 
 /* PAYMENT DETAILS */
-
-async function loadPaymentDetails() {
-  const box = $("paymentDetails");
-  if (!box) return;
-
-  box.innerHTML = "<p>در حال دریافت اطلاعات پرداخت...</p>";
-
-  const { data, error } = await db.rpc("get_public_payment_settings");
-
-  if (error) {
-    console.error("Payment settings:", error);
-    box.innerHTML =
-      '<p class="empty-message">دریافت اطلاعات پرداخت ناموفق بود.</p>';
-    return;
-  }
-
-  currentPaymentSettings = Array.isArray(data) ? data[0] : data;
-  const settings = currentPaymentSettings || {};
-
-  box.innerHTML = `
-    <div class="payment-info">
-      <p><strong>فروشگاه:</strong>
-        ${escapeHTML(settings.store_name || "GILDA SHOP")}</p>
-
-      <p><strong>بانک:</strong>
-        ${escapeHTML(settings.bank_name || "ثبت نشده")}</p>
-
-      <p><strong>شماره کارت:</strong></p>
-
-      <strong class="card-number">
-        ${escapeHTML(formatCardNumber(
-          settings.card_number || "شماره کارت ثبت نشده"
-        ))}
-      </strong>
-
-      <p><strong>صاحب حساب:</strong>
-        ${escapeHTML(settings.account_holder || "ثبت نشده")}</p>
-
-      <p>${escapeHTML(settings.payment_note || "")}</p>
-
-      <p><strong>شماره سفارش:</strong>
-        ${escapeHTML(currentOrderId || "")}</p>
-    </div>
-
-    <p class="payment-warning">
-      لطفاً پس از واریز، تصویر رسید را ارسال کنید.
-    </p>
-  `;
-}/* PAYMENT DETAILS */
 
 async function loadPaymentDetails() {
   const box = $("paymentDetails");
@@ -1191,7 +1446,8 @@ async function loadAdminProducts() {
   box.innerHTML = "در حال دریافت محصولات...";
 
   try {
-    const { data, error } = await db      .from("products")
+    const { data, error } = await db
+      .from("products")
       .select("*")
       .order("created_at", { ascending: false });
 
@@ -1489,7 +1745,9 @@ async function loadAdminSettings() {
 window.loadAdminSettings = loadAdminSettings;
 
 $("settingsForm")?.addEventListener("submit", async event => {
-  event.preventDefault();  const form = $("settingsForm");
+  event.preventDefault();
+
+  const form = $("settingsForm");
   const button = form.querySelector('button[type="submit"]');
 
   const settings = {
@@ -1738,8 +1996,7 @@ $("productForm")?.addEventListener("submit", async event => {
 
   for (const color of namedColors) {
     if (
-      !Number.isInteger(Number(color.stock)) ||
-      Number(color.stock) < 0
+      !Number.isInteger(Number(color.stock)) ||      Number(color.stock) < 0
     ) {
       return setMessage(
         "productMessage",
@@ -1788,7 +2045,8 @@ $("productForm")?.addEventListener("submit", async event => {
 
     const productData = {
       name,
-      category,      price_toman: price,
+      category,
+      price_toman: price,
       stock: namedColors.length
         ? namedColors.reduce(
             (sum, color) => sum + Number(color.stock),
@@ -2087,7 +2345,8 @@ async function deleteProduct(id) {
       .maybeSingle();
 
     if (deleteError) {
-      console.warn(        "Physical delete failed; trying archive:",
+      console.warn(
+        "Physical delete failed; trying archive:",
         deleteError
       );
 
