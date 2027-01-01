@@ -1,9 +1,8 @@
 "use strict";
 
-/* GILDA SHOP - Complete app.js (HTML 20270102-1 compatible)
+/* GILDA SHOP - Complete app.js
    Store, cart, checkout, receipt, admin, products,
-   multi-image uploads, color variants, inventory and orders.
-   Checkout requires province + city and stores both on each order.
+   color variants, inventory and orders.
 */
 
 const SUPABASE_URL = "https://uxigmkbctofiezcfvcyq.supabase.co";
@@ -297,9 +296,7 @@ function bindProductImageInput() {
 bindProductImageInput();
 document.addEventListener("DOMContentLoaded", bindProductImageInput);
 
-/* PRODUCT IMAGE UPLOAD */
-
-async function uploadProductImage(file) {
+/* PRODUCT IMAGE UPLOAD */async function uploadProductImage(file) {
   if (!file) return null;
 
   const fileName = String(file.name || "").toLowerCase();
@@ -597,993 +594,7 @@ async function openProductDetail(id) {
               }
             </option>
           `).join("")}
-        </select>
-
-        <span class="gilda-color-stock" id="detailColorStock">
-          ابتدا رنگ محصول را انتخاب کنید.
-        </span>
-      </div>
-    `
-    : "";
-
-  box.innerHTML = `
-    <div class="detail-layout">
-      <div>
-        ${
-          urls[0]
-            ? `<img id="detailMainImage"
-                class="detail-main-image"
-                src="${escapeHTML(urls[0])}"
-                alt="${escapeHTML(product.name)}">`
-            : '<div class="image-placeholder">GILDA SHOP</div>'
-        }
-
-        <div class="detail-thumbnails" id="detailThumbnails">
-          ${urls.map((url, index) => `
-            <button type="button"
-              data-image-index="${index}"
-              class="${index === 0 ? "active" : ""}">
-              <img src="${escapeHTML(url)}"
-                alt="تصویر ${index + 1}">
-            </button>
-          `).join("")}
-        </div>
-      </div>
-
-      <div class="detail-info">
-        <span class="section-kicker">GILDA SHOP</span>
-        <h2>${escapeHTML(product.name)}</h2>
-
-        <div class="detail-price">
-          ${money(product.price_toman)}
-        </div>
-
-        <div class="detail-stock">
-          ${available ? "موجود" : "در حال حاضر ناموجود"}
-        </div>
-
-        <p>
-          ${escapeHTML(
-            product.description ||
-            "توضیحاتی برای این محصول ثبت نشده است."
-          )}
-        </p>  }
-
-  return data === true;
-}
-
-async function adminLogin(email, password) {
-  const button = $("loginButton");
-
-  setLoading(button, true, "در حال ورود...");
-
-  try {
-    const { data, error } = await db.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    currentUser = data.user;
-
-    const allowed = await verifyAdminAccess();
-
-    if (!allowed) {
-      await db.auth.signOut();
-      currentUser = null;
-      throw new Error("این حساب دسترسی مدیریت ندارد.");
-    }
-
-    showDashboard();
-    await loadAdminDashboard();
-
-  } catch (error) {
-    console.error("Admin login:", error);
-    setMessage("loginMessage", error.message || "ورود ناموفق بود.", true);
-
-  } finally {
-    setLoading(button, false);
-  }
-}
-
-$("adminLoginForm")?.addEventListener("submit", event => {
-  event.preventDefault();
-
-  const email = $("adminEmail")?.value.trim() || "";
-  const password = $("adminPassword")?.value || "";
-
-  if (!email || !password) {
-    return setMessage("loginMessage", "ایمیل و رمز عبور را وارد کنید.", true);
-  }
-
-  adminLogin(email, password);
-});
-
-$("logoutButton")?.addEventListener("click", async () => {
-  await db.auth.signOut();
-  currentUser = null;
-  showStore();
-  notify("از حساب مدیریت خارج شدید.");
-});
-
-window.adminLogin = adminLogin;
-
-/* ADMIN DASHBOARD */
-
-async function loadAdminDashboard() {
-  showDashboard();
-
-  await Promise.all([
-    loadAdminProducts(),
-    loadAdminOrders(),
-    loadAdminSettings()
-  ]);
-
-  await loadAdminStats();
-}
-
-async function loadAdminStats() {
-  const { data, error } = await db
-    .from("orders")
-    .select("id,status,total_amount");
-
-  if (error) {
-    console.error("Admin stats:", error);
-    return;
-  }
-
-  const orders = data || [];
-
-  const total = orders.length;
-  const pending = orders.filter(o => o.status === "pending").length;
-  const confirmed = orders.filter(o => o.status === "confirmed").length;
-  const shipped = orders.filter(o => o.status === "shipped").length;
-  const delivered = orders.filter(o => o.status === "delivered").length;
-  const cancelled = orders.filter(o => o.status === "cancelled").length;
-
-  if ($("totalOrders")) {
-    $("totalOrders").textContent = total.toLocaleString("fa-IR");
-  }
-
-  if ($("pendingOrders")) {
-    $("pendingOrders").textContent = pending.toLocaleString("fa-IR");
-  }
-
-  if ($("confirmedOrders")) {
-    $("confirmedOrders").textContent = confirmed.toLocaleString("fa-IR");
-  }
-
-  if ($("shippedOrders")) {
-    $("shippedOrders").textContent = shipped.toLocaleString("fa-IR");
-  }
-
-  if ($("deliveredOrders")) {
-    $("deliveredOrders").textContent = delivered.toLocaleString("fa-IR");
-  }
-
-  if ($("cancelledOrders")) {
-    $("cancelledOrders").textContent = cancelled.toLocaleString("fa-IR");
-  }
-}
-
-window.loadAdminDashboard = loadAdminDashboard;
-
-/* ADMIN PRODUCT MANAGEMENT */
-
-let adminProducts = [];
-
-async function loadAdminProducts() {
-  const box = $("adminProductsList");
-  if (box) box.innerHTML = "<p>در حال دریافت محصولات...</p>";
-
-  const { data, error } = await db
-    .from("products")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Admin products:", error);
-
-    if (box) {
-      box.innerHTML =
-        '<p class="empty-message">دریافت محصولات ناموفق بود.</p>';
-    }
-    return;
-  }
-
-  adminProducts = data || [];
-
-  await fetchProductColors();
-  await renderAdminProducts();
-}
-
-async function renderAdminProducts() {
-  const box = $("adminProductsList");
-  if (!box) return;
-
-  if (!adminProducts.length) {
-    box.innerHTML = '<p class="empty-message">محصولی ثبت نشده است.</p>';
-    return;
-  }
-
-  box.innerHTML = "";
-
-  for (const product of adminProducts) {
-    const images = await productImages(product);
-    const colors = getColors(product.id);
-
-    const imageHTML = images.length
-      ? `<img src="${escapeHTML(images[0])}"
-          alt="${escapeHTML(product.name)}"
-          class="admin-product-thumb">`
-      : '<div class="admin-product-thumb image-placeholder">بدون تصویر</div>';
-
-    const colorHTML = colors.length
-      ? colors.map(color => `
-          <span class="admin-color-chip">
-            <i style="background:${escapeHTML(color.hex_color || "#888")}"></i>
-            ${escapeHTML(color.name)}
-            (${Number(color.stock).toLocaleString("fa-IR")})
-          </span>
-        `).join("")
-      : "<span>بدون تنوع رنگ</span>";
-
-    const card = document.createElement("div");
-    card.className = "admin-product-card";
-
-    card.innerHTML = `
-      <div class="admin-product-main">
-        ${imageHTML}
-
-        <div class="admin-product-info">
-          <strong>${escapeHTML(product.name)}</strong>
-          <span>${money(product.price_toman)}</span>
-          <span>موجودی کلی: ${
-            Number(product.stock || 0).toLocaleString("fa-IR")
-          }</span>
-          <span>${product.is_active ? "فعال" : "غیرفعال"}</span>
-        </div>
-      </div>
-
-      <div class="admin-product-colors">
-        ${colorHTML}
-      </div>
-
-      <div class="admin-product-actions">
-        <button type="button" data-edit-product="${escapeHTML(product.id)}">
-          ویرایش
-        </button>
-
-        <button type="button" data-delete-product="${escapeHTML(product.id)}">
-          حذف
-        </button>
-
-        <button type="button" data-toggle-product="${escapeHTML(product.id)}">
-          ${product.is_active ? "غیرفعال‌کردن" : "فعال‌کردن"}
-        </button>
-      </div>
-    `;
-
-    box.appendChild(card);
-  }
-}
-
-$("adminProductsList")?.addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-product]");
-  const remove = event.target.closest("[data-delete-product]");
-  const toggle = event.target.closest("[data-toggle-product]");
-
-  if (edit) openEditProduct(edit.dataset.editProduct);
-  if (remove) deleteProduct(remove.dataset.deleteProduct);
-  if (toggle) toggleProduct(toggle.dataset.toggleProduct);
-});
-
-/* PRODUCT FORM AND COLOR ROWS */
-
-function resetProductForm() {
-  $("productForm")?.reset();
-
-  if ($("editingProductId")) {
-    $("editingProductId").value = "";
-  }
-
-  if ($("productImageName")) {
-    $("productImageName").textContent = "هنوز تصویری انتخاب نشده است.";
-  }
-
-  adminColorRows = [];
-  renderAdminColorRows();
-  clearProductImageSelection();
-
-  setMessage("productFormMessage", "");
-}
-
-function addAdminColorRow(color = {}) {
-  adminColorRows.push({
-    id: color.id || null,
-    name: color.name || "",
-    hex_color: color.hex_color || "#000000",
-    stock: Number(color.stock || 0),
-    sort_order: Number(color.sort_order || adminColorRows.length)
-  });
-
-  renderAdminColorRows();
-}
-
-function renderAdminColorRows() {
-  const box = $("adminColorRows");
-  if (!box) return;
-
-  if (!adminColorRows.length) {
-    box.innerHTML = '<p class="empty-message">هنوز رنگی اضافه نشده است.</p>';
-    return;
-  }
-
-  box.innerHTML = adminColorRows.map((color, index) => `
-    <div class="admin-color-row" data-color-row="${index}">
-      <input type="text"
-        data-color-name="${index}"
-        value="${escapeHTML(color.name)}"
-        placeholder="نام رنگ">
-
-      <input type="color"
-        data-color-hex="${index}"
-        value="${escapeHTML(color.hex_color || "#000000")}">
-
-      <input type="number"
-        data-color-stock="${index}"
-        value="${Number(color.stock)}"
-        min="0"
-        placeholder="موجودی">
-
-      <button type="button" data-remove-color="${index}">
-        حذف رنگ
-      </button>
-    </div>
-  `).join("");
-}
-
-$("adminColorRows")?.addEventListener("input", event => {
-  const name = event.target.closest("[data-color-name]");
-  const hex = event.target.closest("[data-color-hex]");
-  const stock = event.target.closest("[data-color-stock]");
-
-  if (name) {
-    adminColorRows[Number(name.dataset.colorName)].name = name.value;
-  }
-
-  if (hex) {
-    adminColorRows[Number(hex.dataset.colorHex)].hex_color = hex.value;
-  }
-
-  if (stock) {
-    adminColorRows[Number(stock.dataset.colorStock)].stock =
-      Math.max(0, Number(stock.value || 0));
-  }
-});
-
-$("adminColorRows")?.addEventListener("click", event => {
-  const remove = event.target.closest("[data-remove-color]");
-  if (!remove) return;
-
-  adminColorRows.splice(Number(remove.dataset.removeColor), 1);
-  renderAdminColorRows();
-});
-
-$("addProductColor")?.addEventListener("click", () => {
-  addAdminColorRow();
-});
-
-$("newProductButton")?.addEventListener("click", () => {
-  resetProductForm();
-  showElement("productFormModal");
-});
-
-$("closeProductForm")?.addEventListener("click", () => {
-  hideElement("productFormModal");
-});
-
-/* EDIT PRODUCT */
-
-async function openEditProduct(id) {
-  const product = adminProducts.find(
-    item => String(item.id) === String(id)
-  );
-
-  if (!product) return;
-
-  resetProductForm();
-
-  $("editingProductId").value = product.id;
-  $("productName").value = product.name || "";
-  $("productCategory").value = product.category || "tshirt";
-  $("productDescription").value = product.description || "";
-  $("productPrice").value = Number(product.price_toman || 0);
-  $("productStock").value = Number(product.stock || 0);
-
-  const colors = getColors(product.id);
-
-  adminColorRows = colors.map(color => ({
-    id: color.id,
-    name: color.name || "",
-    hex_color: color.hex_color || "#000000",
-    stock: Number(color.stock || 0),
-    sort_order: Number(color.sort_order || 0)
-  }));
-
-  renderAdminColorRows();
-
-  const preview = $("existingImages");
-  if (preview) {
-    const images = await productImages(product);
-
-    preview.innerHTML = images.map((url, index) => `
-      <div class="existing-image-item">
-        <img src="${escapeHTML(url)}" alt="تصویر ${index + 1}">
-        <label>
-          <input type="checkbox"
-            data-remove-image="${index}">
-          حذف این تصویر
-        </label>
-      </div>
-    `).join("");
-  }
-
-  showElement("productFormModal");
-}
-
-window.openEditProduct = openEditProduct;
-
-/* SAVE PRODUCT */
-
-async function saveProduct(event) {
-  event?.preventDefault();
-
-  const button = $("saveProductButton");
-  setLoading(button, true, "در حال ذخیره محصول...");
-
-  try {
-    const editingId = $("editingProductId")?.value || null;
-    const name = $("productName")?.value.trim() || "";
-    const category = $("productCategory")?.value || "";
-    const description = $("productDescription")?.value.trim() || "";
-    const price = Number($("productPrice")?.value || 0);
-    const stock = Number($("productStock")?.value || 0);
-
-    if (!name || !category || price < 0 || stock < 0) {
-      throw new Error("اطلاعات محصول را به‌درستی وارد کنید.");
-    }
-
-    const colorRows = adminColorRows
-      .filter(color => color.name.trim())
-      .map((color, index) => ({
-        id: color.id,
-        name: color.name.trim(),
-        hex_color: color.hex_color || "#000000",
-        stock: Math.max(0, Number(color.stock || 0)),
-        sort_order: index
-      }));
-
-    const productData = {
-      name,
-      category,
-      description,
-      price_toman: price,
-      stock,
-      is_active: true
-    };
-
-    let productId = editingId;
-
-    if (editingId) {
-      const { error } = await db
-        .from("products")
-        .update(productData)
-        .eq("id", editingId);
-
-      if (error) throw error;
-
-    } else {
-      const slug = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-
-      const { data, error } = await db
-        .from("products")
-        .insert({
-          ...productData,
-          slug
-        })
-        .select("id")
-        .single();
-
-      if (error) throw error;
-
-      productId = data.id;
-    }
-
-    /* SAVE COLOR VARIANTS */
-
-    if (editingId) {
-      const keepIds = colorRows
-        .filter(color => color.id)
-        .map(color => color.id);
-
-      let deleteQuery = db
-        .from("product_colors")
-        .delete()
-        .eq("product_id", productId);
-
-      if (keepIds.length) {
-        deleteQuery = deleteQuery.not(
-          "id",
-          "in",
-          `(${keepIds.join(",")})`
-        );
-      }
-
-      const { error: deleteError } = await deleteQuery;
-      if (deleteError) throw deleteError;
-    }
-
-    for (const color of colorRows) {
-      const payload = {
-        product_id: productId,
-        name: color.name,
-        hex_color: color.hex_color,
-        stock: color.stock,
-        sort_order: color.sort_order
-      };
-
-      if (color.id) {
-        const { error } = await db
-          .from("product_colors")
-          .update(payload)
-          .eq("id", color.id);
-
-        if (error) throw error;
-
-      } else {
-        const { error } = await db
-          .from("product_colors")
-          .insert(payload);
-
-        if (error) throw error;
-      }
-    }
-
-    /* UPLOAD NEW PRODUCT IMAGES */
-
-    const selectedFiles = getSelectedProductFiles($("productImage"));
-    const uploadedPaths = [];
-
-    for (const file of selectedFiles) {
-      const path = await uploadProductImage(file);
-      if (path) uploadedPaths.push(path);
-    }
-
-    let oldProduct = adminProducts.find(
-      product => String(product.id) === String(productId)
-    );
-
-    let existingPaths = oldProduct
-      ? productImagePaths(oldProduct)
-      : [];
-
-    const removeIndexes = Array.from(
-      $("existingImages")?.querySelectorAll("[data-remove-image]:checked") || []
-    ).map(input => Number(input.dataset.removeImage));
-
-    existingPaths = existingPaths.filter(
-      (_, index) => !removeIndexes.includes(index)
-    );
-
-    const allImagePaths = [
-      ...existingPaths,
-      ...uploadedPaths
-    ];
-
-    const imageUpdate = {
-      image_url: allImagePaths[0] || null,
-      image_urls: allImagePaths
-    };
-
-    const { error: imageError } = await db
-      .from("products")
-      .update(imageUpdate)
-      .eq("id", productId);
-
-    if (imageError) throw imageError;
-
-    clearProductImageSelection();
-    hideElement("productFormModal");
-    resetProductForm();
-
-    notify("محصول با موفقیت ذخیره شد.");
-
-    await loadAdminProducts();
-    await loadProducts();
-
-  } catch (error) {
-    console.error("Save product:", error);
-    setMessage(
-      "productFormMessage",
-      error.message || "ذخیره محصول انجام نشد.",
-      true
-    );
-
-  } finally {
-    setLoading(button, false);
-  }
-}
-
-$("productForm")?.addEventListener("submit", saveProduct);
-window.saveProduct = saveProduct;
-
-/* DELETE PRODUCT */
-
-async function deleteProduct(id) {
-  const product = adminProducts.find(
-    item => String(item.id) === String(id)
-  );
-
-  if (!product) return;
-
-  if (!confirm(`محصول «${product.name}» حذف شود؟`)) return;
-
-  try {
-    const { error } = await db
-      .from("products")
-      .delete()
-      .eq("id", id);
-
-    if (error) throw error;
-
-    notify("محصول حذف شد.");
-
-    await loadAdminProducts();
-    await loadProducts();
-
-  } catch (error) {
-    console.error("Delete product:", error);
-    notify(error.message || "حذف محصول انجام نشد.", "error");
-  }
-}
-
-/* TOGGLE PRODUCT */
-
-async function toggleProduct(id) {
-  const product = adminProducts.find(
-    item => String(item.id) === String(id)
-  );
-
-  if (!product) return;
-
-  try {
-    const { error } = await db
-      .from("products")
-      .update({ is_active: !product.is_active })
-      .eq("id", id);
-
-    if (error) throw error;
-
-    notify(product.is_active ? "محصول غیرفعال شد." : "محصول فعال شد.");
-
-    await loadAdminProducts();
-    await loadProducts();
-
-  } catch (error) {
-    console.error("Toggle product:", error);
-    notify(error.message || "تغییر وضعیت محصول انجام نشد.", "error");
-  }
-}
-
-/* ADMIN ORDERS */
-
-let adminOrders = [];
-
-async function loadAdminOrders() {
-  const box = $("adminOrdersList");
-  if (box) box.innerHTML = "<p>در حال دریافت سفارش‌ها...</p>";
-
-  const { data, error } = await db
-    .from("orders")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Admin orders:", error);
-
-    if (box) {
-      box.innerHTML =
-        '<p class="empty-message">دریافت سفارش‌ها ناموفق بود.</p>';
-    }
-    return;
-  }
-
-  adminOrders = data || [];
-  renderAdminOrders();
-}
-
-function orderStatusLabel(status) {
-  const labels = {
-    pending: "در انتظار بررسی",
-    confirmed: "تأیید شده",
-    shipped: "ارسال شده",
-    delivered: "تحویل داده شده",
-    cancelled: "لغو شده"
-  };
-
-  return labels[status] || status || "نامشخص";
-}
-
-function orderItemsHTML(items) {
-  if (!Array.isArray(items) || !items.length) {
-    return "<p>جزئیات محصولات موجود نیست.</p>";
-  }
-
-  return items.map(item => `
-    <div class="admin-order-item">
-      <span>${escapeHTML(item.name || item.product_name || "محصول")}</span>
-      <span>تعداد: ${Number(item.quantity || 0).toLocaleString("fa-IR")}</span>
-      ${
-        item.color_name
-          ? `<span>رنگ: ${escapeHTML(item.color_name)}</span>`
-          : ""
-      }
-    </div>
-  `).join("");
-}        ${colorHTML}
-
-        <button class="primary-button"
-          id="detailAddToCart"
-          ${available && !hasVariants ? "" : "disabled"}>
-          افزودن به سبد خرید
-        </button>
-      </div>
-    </div>
-  `;
-
-  showElement("productModal");
-
-  $("detailThumbnails")?.addEventListener("click", event => {
-    const button = event.target.closest("[data-image-index]");
-    if (!button) return;
-
-    const index = Number(button.dataset.imageIndex);
-
-    if ($("detailMainImage")) {
-      $("detailMainImage").src = urls[index];
-    }
-
-    $("detailThumbnails")
-      .querySelectorAll("button")
-      .forEach(item => {
-        item.classList.toggle("active", item === button);
-      });
-
-    detailImageIndex = index;
-  });
-
-  $("detailColorSelect")?.addEventListener("change", event => {
-    const color = findVariant(product.id, event.target.value);
-    const stock = $("detailColorStock");
-
-    if (stock) {
-      stock.textContent = color
-        ? `موجودی ${color.name}: ${
-            Number(color.stock).toLocaleString("fa-IR")
-          } عدد`
-        : "ابتدا رنگ محصول را انتخاب کنید.";
-    }
-
-    const addButton = $("detailAddToCart");
-
-    if (addButton) {
-      addButton.disabled =
-        !color || Number(color.stock) <= 0;
-    }
-  });
-
-  $("detailAddToCart")?.addEventListener("click", () => {
-    const colorId = hasVariants
-      ? $("detailColorSelect")?.value
-      : null;
-
-    if (hasVariants && !colorId) {
-      return notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
-    }
-
-    if (addToCart(product.id, colorId)) {
-      hideElement("productModal");
-    }
-  });
-}
-
-window.openProductDetail = openProductDetail;
-
-$("productsGrid")?.addEventListener("click", event => {
-  if (event.target.closest("[data-add-product]")) return;
-
-  const card = event.target.closest("[data-product-id]");
-  if (card) openProductDetail(card.dataset.productId);
-});
-
-$("closeProduct")?.addEventListener("click", () => {
-  hideElement("productModal");
-});
-
-$("productModal")?.addEventListener("click", event => {
-  if (event.target === $("productModal")) {
-    hideElement("productModal");
-  }
-});
-
-/* CART OPERATIONS */
-
-function addToCart(id, colorId = null) {
-  const product = products.find(
-    item => String(item.id) === String(id)
-  );
-
-  if (!product) {
-    notify("محصول پیدا نشد.", "error");
-    return false;
-  }
-
-  const variants = getColors(product.id);
-  let color = null;
-
-  if (variants.length) {
-    if (!colorId) {
-      notify("لطفاً رنگ محصول را انتخاب کنید.", "error");
-      return false;
-    }
-
-    color = findVariant(product.id, colorId);
-
-    if (!color || Number(color.stock) <= 0) {
-      notify("این رنگ موجود نیست.", "error");
-      return false;
-    }
-  } else if (Number(product.stock) <= 0) {
-    notify("این محصول موجود نیست.", "error");
-    return false;
-  }
-
-  const key = `${product.id}::${color?.id || ""}`;
-  const existing = findCartItem(key);
-
-  const stock = color
-    ? Number(color.stock)
-    : Number(product.stock);
-
-  if (existing) {
-    if (Number(existing.quantity) >= stock) {
-      notify(
-        "بیشتر از موجودی این رنگ نمی‌توانید انتخاب کنید.",
-        "error"
-      );
-      return false;
-    }
-
-    existing.quantity++;
-  } else {
-    cart.push({
-      product_id: product.id,
-      quantity: 1,
-      color_id: color?.id || null,
-      color_name: color?.name || null,
-      color_hex: color?.hex_color || null
-    });
-  }
-
-  saveCart();
-  updateCart();
-  notify("محصول به سبد خرید اضافه شد.");
-
-  return true;
-}function changeCartQuantity(key, change) {
-  const item = findCartItem(key);
-  if (!item) return;
-
-  const product = products.find(
-    p => String(p.id) === String(item.product_id)
-  );
-
-  if (!product) return;
-
-  const color = item.color_id
-    ? findVariant(item.product_id, item.color_id)
-    : null;
-
-  const stock = color
-    ? Number(color.stock)
-    : Number(product.stock);
-
-  const next = Number(item.quantity) + Number(change);
-
-  if (next <= 0) {
-    cart = cart.filter(
-      cartItem => getCartKey(cartItem) !== getCartKey(item)
-    );
-  } else if (next <= stock) {
-    item.quantity = next;
-  } else {
-    notify("موجودی این رنگ کافی نیست.", "error");
-  }
-
-  saveCart();
-  updateCart();
-}
-
-function removeFromCart(key) {
-  cart = cart.filter(
-    item => getCartKey(item) !== String(key)
-  );
-
-  saveCart();
-  updateCart();
-}
-
-function getCartTotal() {
-  return cart.reduce((sum, item) => {
-    const product = products.find(
-      p => String(p.id) === String(item.product_id)
-    );
-
-    return sum + (
-      product
-        ? Number(product.price_toman) * Number(item.quantity)
-        : 0
-    );
-  }, 0);
-}
-
-function updateCart() {
-  if (products.length) {
-    cart = cart.filter(item =>
-      products.some(
-        product => String(product.id) === String(item.product_id)
-      )
-    );
-
-    saveCart();
-  }
-
-  const count = cart.reduce(
-    (sum, item) => sum + Number(item.quantity),
-    0
-  );
-
-  if ($("cartCount")) {
-    $("cartCount").textContent = count.toLocaleString("fa-IR");
-  }
-
-  if ($("cartTotal")) {
-    $("cartTotal").textContent = money(getCartTotal());
-  }
-
-  if ($("checkoutTotal")) {
-    $("checkoutTotal").textContent = money(getCartTotal());
-  }
-
-  const box = $("cartItems");
-  if (!box) return;
-
-  if (!cart.length) {
-    box.innerHTML =
-      '<p class="empty-message">سبد خرید شما خالی است.</p>';
-    return;
-  }
-
-  box.innerHTML = cart.map(item => {
-    const product = products.find(
-      p => String(p.id) === String(item.product_id)
-    );
-
-    if (!product) return "";
-
-    const key = getCartKey(item);
+        </select>    const key = getCartKey(item);
 
     const color = item.color_id
       ? findVariant(item.product_id, item.color_id)
@@ -1766,7 +777,7 @@ $("checkoutForm")?.addEventListener("submit", async event => {
     const postalCode = $("customerPostalCode")?.value.trim() || "";
 
     if (!customerName || !phone || !province || !city || !address) {
-      throw new Error("لطفاً نام، شماره تماس، استان، شهر و آدرس را وارد کنید.");
+      throw new Error("لطفاً نام، شماره تماس، استان، شهر و آدرس را کامل کنید.");
     }
 
     const items = cart.map(item => ({
@@ -1833,6 +844,55 @@ $("checkoutForm")?.addEventListener("submit", async event => {
 });
 
 /* PAYMENT DETAILS */
+
+async function loadPaymentDetails() {
+  const box = $("paymentDetails");
+  if (!box) return;
+
+  box.innerHTML = "<p>در حال دریافت اطلاعات پرداخت...</p>";
+
+  const { data, error } = await db.rpc("get_public_payment_settings");
+
+  if (error) {
+    console.error("Payment settings:", error);
+    box.innerHTML =
+      '<p class="empty-message">دریافت اطلاعات پرداخت ناموفق بود.</p>';
+    return;
+  }
+
+  currentPaymentSettings = Array.isArray(data) ? data[0] : data;
+  const settings = currentPaymentSettings || {};
+
+  box.innerHTML = `
+    <div class="payment-info">
+      <p><strong>فروشگاه:</strong>
+        ${escapeHTML(settings.store_name || "GILDA SHOP")}</p>
+
+      <p><strong>بانک:</strong>
+        ${escapeHTML(settings.bank_name || "ثبت نشده")}</p>
+
+      <p><strong>شماره کارت:</strong></p>
+
+      <strong class="card-number">
+        ${escapeHTML(formatCardNumber(
+          settings.card_number || "شماره کارت ثبت نشده"
+        ))}
+      </strong>
+
+      <p><strong>صاحب حساب:</strong>
+        ${escapeHTML(settings.account_holder || "ثبت نشده")}</p>
+
+      <p>${escapeHTML(settings.payment_note || "")}</p>
+
+      <p><strong>شماره سفارش:</strong>
+        ${escapeHTML(currentOrderId || "")}</p>
+    </div>
+
+    <p class="payment-warning">
+      لطفاً پس از واریز، تصویر رسید را ارسال کنید.
+    </p>
+  `;
+}/* PAYMENT DETAILS */
 
 async function loadPaymentDetails() {
   const box = $("paymentDetails");
@@ -1980,7 +1040,8 @@ async function verifyAdminAccess() {
 
   if (error) {
     console.error("Admin check:", error);
-    return false;  }
+    return false;
+  }
 
   return data === true;
 }
@@ -2130,8 +1191,7 @@ async function loadAdminProducts() {
   box.innerHTML = "در حال دریافت محصولات...";
 
   try {
-    const { data, error } = await db
-      .from("products")
+    const { data, error } = await db      .from("products")
       .select("*")
       .order("created_at", { ascending: false });
 
@@ -2429,9 +1489,7 @@ async function loadAdminSettings() {
 window.loadAdminSettings = loadAdminSettings;
 
 $("settingsForm")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = $("settingsForm");
+  event.preventDefault();  const form = $("settingsForm");
   const button = form.querySelector('button[type="submit"]');
 
   const settings = {
@@ -2628,7 +1686,9 @@ async function saveAdminColors(productId) {
     hex_color: color.hex_color,
     stock: color.stock,
     sort_order: index
-  }));  const { error } = await db
+  }));
+
+  const { error } = await db
     .from("product_colors")
     .upsert(payload, { onConflict: "id" });
 
@@ -2728,8 +1788,7 @@ $("productForm")?.addEventListener("submit", async event => {
 
     const productData = {
       name,
-      category,
-      price_toman: price,
+      category,      price_toman: price,
       stock: namedColors.length
         ? namedColors.reduce(
             (sum, color) => sum + Number(color.stock),
@@ -3028,8 +2087,7 @@ async function deleteProduct(id) {
       .maybeSingle();
 
     if (deleteError) {
-      console.warn(
-        "Physical delete failed; trying archive:",
+      console.warn(        "Physical delete failed; trying archive:",
         deleteError
       );
 
